@@ -1,3 +1,5 @@
+import logging
+
 import pandas as pd
 
 from src.transformation import enrichir, extraire_mesures, vers_dataframe
@@ -26,6 +28,14 @@ def test_renomme_la_demande_en_demande_mw():
     mesures = extraire_mesures(DONNEES)
 
     assert mesures[0] == {"date": "2026-12-10T00:15:00", "demande_mw": 23727.0}
+
+
+def test_journalise_les_creneaux_ecartes(caplog):
+    caplog.set_level(logging.INFO)
+
+    extraire_mesures(DONNEES)
+
+    assert "2 mesures retenues, 2 créneaux sans valeur écartés" in caplog.text
 
 
 # --- vers_dataframe ---

@@ -1,17 +1,18 @@
+import logging
 from datetime import datetime
 
-from src.stockage import horodatage, lire_json, sauvegarder_json
+from src.stockage import formater_date_fichier, lire_json, sauvegarder_json
 
 
 MOMENT_FIXE = datetime(2026, 12, 11, 0, 50)
 DONNEES = {"source": "Hydro-Québec", "details": [{"demandeTotal": 24015.0}]}
 
 
-def test_horodatage_au_bon_format():
-    assert horodatage(MOMENT_FIXE) == "20261211_0050"
+def test_formater_date_fichier_au_bon_format():
+    assert formater_date_fichier(MOMENT_FIXE) == "20261211_0050"
 
 
-def test_nom_du_fichier_contient_prefixe_et_horodatage(tmp_path):
+def test_nom_du_fichier_contient_prefixe_et_date(tmp_path):
     chemin = sauvegarder_json(DONNEES, tmp_path, "demande", MOMENT_FIXE)
 
     assert chemin.name == "demande_20261211_0050.json"
@@ -37,3 +38,11 @@ def test_les_accents_sont_conserves(tmp_path):
 
     contenu = chemin.read_text(encoding="utf-8")
     assert "Hydro-Québec" in contenu
+
+
+def test_journalise_le_nom_du_fichier(tmp_path, caplog):
+    caplog.set_level(logging.INFO)
+
+    sauvegarder_json(DONNEES, tmp_path, "demande", MOMENT_FIXE)
+
+    assert "demande_20261211_0050.json" in caplog.text

@@ -1,5 +1,7 @@
+import logging
 import pandas as pd
 
+log = logging.getLogger(__name__)
 
 COLONNES = ["date", "demande_mw"]
 JOURS = ["lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche"]
@@ -17,8 +19,9 @@ def extraire_mesures(donnees):
 
         mesures.append({"date": creneau["date"], "demande_mw": valeur})
 
+    ecartes = len(donnees["details"]) - len(mesures)
+    log.info("%d mesures retenues, %d créneaux sans valeur écartés", len(mesures), ecartes)
     return mesures
-
 
 def vers_dataframe(mesures):
     """Construit le DataFrame et donne à chaque colonne son vrai type."""
@@ -47,7 +50,9 @@ if __name__ == "__main__":
     from src.affichage import afficher_resume
     from src.config import DOSSIER_RAW
     from src.stockage import lire_json
+    from src.journal import configurer_journal
 
+    configurer_journal()
     # On repart du dernier fichier brut, sans retélécharger
     dernier_fichier = sorted(DOSSIER_RAW.glob("demande_*.json"))[-1]
     donnees = lire_json(dernier_fichier)

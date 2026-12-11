@@ -18,3 +18,6 @@ data/processed/*
 
 # Cache de pytest
 .pytest_cache/
+
+# Journaux d'exécution
+logs/

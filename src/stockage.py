@@ -1,29 +1,35 @@
 import json
+import logging
 from datetime import datetime
 from pathlib import Path
 
 
-def horodatage(moment=None):
+log = logging.getLogger(__name__)
+
+
+def formater_date_fichier(moment=None):
     """Retourne la date et l'heure au format AAAAMMJJ_HHMM, pratique dans un nom de fichier."""
     moment = moment or datetime.now()
     return moment.strftime("%Y%m%d_%H%M")
 
 
 def sauvegarder_json(donnees, dossier, prefixe, moment=None):
-    """Écrit les données dans un fichier JSON horodaté et retourne son chemin."""
+    """Écrit les données dans un fichier JSON daté et retourne son chemin."""
     dossier = Path(dossier)
     dossier.mkdir(parents=True, exist_ok=True)
 
-    chemin = dossier / f"{prefixe}_{horodatage(moment)}.json"
+    chemin = dossier / f"{prefixe}_{formater_date_fichier(moment)}.json"
 
     with open(chemin, "w", encoding="utf-8") as fichier:
         json.dump(donnees, fichier, ensure_ascii=False, indent=2)
 
+    log.info("Fichier enregistré : %s", chemin.name)
     return chemin
 
 
 def lire_json(chemin):
     """Relit un fichier JSON sauvegardé et retourne son contenu."""
+    log.info("Lecture du fichier : %s", Path(chemin).name)
     with open(chemin, encoding="utf-8") as fichier:
         return json.load(fichier)
 
@@ -31,7 +37,8 @@ def lire_json(chemin):
 if __name__ == "__main__":
     from src.collecte.api_demande import telecharger_demande
     from src.config import DOSSIER_RAW
+    from src.journal import configurer_journal
 
+    configurer_journal()
     donnees = telecharger_demande()
-    chemin = sauvegarder_json(donnees, DOSSIER_RAW, "demande")
-    print("Fichier brut enregistré :", chemin)
+    sauvegarder_json(donnees, DOSSIER_RAW, "demande")

@@ -10,3 +10,4 @@ TIMEOUT_SECONDES = 30
 RACINE = Path(__file__).resolve().parent.parent
 DOSSIER_RAW = RACINE / "data" / "raw"
 DOSSIER_PROCESSED = RACINE / "data" / "processed"
+DOSSIER_LOGS = RACINE / "logs"

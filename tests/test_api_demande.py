@@ -1,3 +1,5 @@
+import logging
+
 import pytest
 import requests
 
@@ -82,3 +84,22 @@ def test_erreur_si_serveur_injoignable(monkeypatch):
 
     with pytest.raises(ErreurCollecte, match="Impossible de joindre"):
         telecharger_demande()
+
+
+
+def test_journalise_le_nombre_de_creneaux(monkeypatch, caplog):
+    caplog.set_level(logging.INFO)
+    remplacer_get(monkeypatch, reponse=FausseReponse(200, JSON_EXEMPLE))
+
+    telecharger_demande()
+
+    assert "2 créneaux" in caplog.text
+
+
+def test_journalise_les_erreurs(monkeypatch, caplog):
+    remplacer_get(monkeypatch, reponse=FausseReponse(404))
+
+    with pytest.raises(ErreurCollecte):
+        telecharger_demande()
+
+    assert any(r.levelname == "ERROR" and "404" in r.message for r in caplog.records)
