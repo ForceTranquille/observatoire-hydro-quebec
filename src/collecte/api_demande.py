@@ -3,13 +3,10 @@ import logging
 import requests
 
 from src.config import URL_DEMANDE, TIMEOUT_SECONDES
-
+from src.collecte.erreurs import ErreurCollecte
 
 log = logging.getLogger(__name__)
 
-
-class ErreurCollecte(Exception):
-    """Levée quand une source ne peut pas être récupérée correctement."""
 
 
 def _erreur(message):
