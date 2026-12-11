@@ -1,0 +1,17 @@
+# Environnement virtuel
+.venv/
+
+# Fichiers Python compilés
+__pycache__/
+*.pyc
+
+# Données brutes et générées (trop lourdes, recréées par le pipeline)
+data/raw/*
+data/processed/*
+
+# Secrets
+.env
+
+# Éditeurs
+.vscode/
+.idea/
