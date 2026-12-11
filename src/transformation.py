@@ -44,6 +44,7 @@ def enrichir(df):
 
 
 if __name__ == "__main__":
+    from src.affichage import afficher_resume
     from src.config import DOSSIER_RAW
     from src.stockage import lire_json
 
@@ -53,12 +54,4 @@ if __name__ == "__main__":
 
     df = enrichir(vers_dataframe(extraire_mesures(donnees)))
 
-    print("Fichier lu :", dernier_fichier.name)
-    print("Lignes :", len(df), "| attendu (nbDateAvecData) :", donnees["nbDateAvecData"])
-    print()
-    print(df.head(10))
-    print()
-    print(df.dtypes)
-    print()
-    print("Demande moyenne par heure (MW) :")
-    print(df.groupby("heure")["demande_mw"].mean().round().astype(int))
+    afficher_resume(df, dernier_fichier.name, donnees["nbDateAvecData"])
