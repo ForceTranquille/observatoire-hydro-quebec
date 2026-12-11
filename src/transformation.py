@@ -34,7 +34,7 @@ def enrichir(df):
     """Ajoute les colonnes utiles à l'analyse : heure, jour et type de jour."""
     df = df.copy()
 
-    numero_jour = df["date"].dt.dayofweek  # 0 = lundi ... 6 = dimanche
+    numero_jour = df["date"].dt.day_of_week  # 0 = lundi ... 6 = dimanche
 
     df["heure"] = df["date"].dt.hour
     df["jour_semaine"] = numero_jour.map(dict(enumerate(JOURS)))
