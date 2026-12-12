@@ -2,8 +2,7 @@ import logging
 
 import pandas as pd
 
-from src.transformation import enrichir, extraire_mesures, vers_dataframe
-
+from src.transformation import enrichir, extraire_mesures, meteo_vers_dataframe, vers_dataframe
 
 DONNEES = {
     "nbDateAvecData": 2,
@@ -83,3 +82,45 @@ def test_ne_modifie_pas_le_dataframe_original():
     enrichir(df)
 
     assert list(df.columns) == ["date", "demande_mw"]
+
+
+
+
+# --- meteo_vers_dataframe ---
+
+METEO = {
+    "hourly": {
+        "time": ["2026-12-10T01:00", "2026-12-10T00:00", "2026-12-10T02:00"],
+        "temperature_2m": [-1.0, -1.2, None],
+    },
+}
+
+
+def test_meteo_colonnes_et_types():
+    df = meteo_vers_dataframe(METEO)
+
+    assert list(df.columns) == ["date", "temperature_c"]
+    assert pd.api.types.is_datetime64_any_dtype(df["date"])
+    assert df["temperature_c"].dtype == "float64"
+
+
+def test_meteo_ecarte_les_temperatures_manquantes():
+    df = meteo_vers_dataframe(METEO)
+
+    assert len(df) == 2
+
+
+def test_meteo_triee_et_heures_bien_associees():
+    df = meteo_vers_dataframe(METEO)
+
+    assert df["date"].is_monotonic_increasing
+    assert df.loc[0, "date"] == pd.Timestamp("2026-12-10 00:00")
+    assert df.loc[0, "temperature_c"] == -1.2
+
+
+def test_meteo_journalise_les_heures_ecartees(caplog):
+    caplog.set_level(logging.INFO)
+
+    meteo_vers_dataframe(METEO)
+
+    assert "2 heures de température retenues, 1 sans valeur écartées" in caplog.text

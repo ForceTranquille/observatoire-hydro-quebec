@@ -45,6 +45,22 @@ def enrichir(df):
 
     return df
 
+def meteo_vers_dataframe(donnees):
+    """Assemble les deux listes parallèles d'Open-Meteo en un DataFrame typé."""
+    horaire = donnees["hourly"]
+
+    df = pd.DataFrame({
+        "date": horaire["time"],
+        "temperature_c": horaire["temperature_2m"],
+    })
+
+    df["date"] = pd.to_datetime(df["date"], format="%Y-%m-%dT%H:%M")
+
+    avant = len(df)
+    df = df.dropna(subset=["temperature_c"])
+    log.info("%d heures de température retenues, %d sans valeur écartées", len(df), avant - len(df))
+
+    return df.sort_values("date").reset_index(drop=True)
 
 if __name__ == "__main__":
     from src.affichage import afficher_resume
