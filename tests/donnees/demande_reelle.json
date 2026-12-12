@@ -1,0 +1,1063 @@
+{
+  "dateStart": "2026-12-10T00:00:00",
+  "dateEnd": "2026-12-12T00:00:00",
+  "recentHour": "2026-12-11T11:30:00",
+  "indexDonneePlusRecent": 142,
+  "nbDateAvecData": 143,
+  "details": [
+    {
+      "date": "2026-12-10T00:00:00",
+      "valeurs": {
+        "demandeTotal": 24015.0
+      }
+    },
+    {
+      "date": "2026-12-10T00:15:00",
+      "valeurs": {
+        "demandeTotal": 23727.0
+      }
+    },
+    {
+      "date": "2026-12-10T00:30:00",
+      "valeurs": {
+        "demandeTotal": 23625.0
+      }
+    },
+    {
+      "date": "2026-12-10T00:45:00",
+      "valeurs": {
+        "demandeTotal": 23550.0
+      }
+    },
+    {
+      "date": "2026-12-10T01:00:00",
+      "valeurs": {
+        "demandeTotal": 23465.0
+      }
+    },
+    {
+      "date": "2026-12-10T01:15:00",
+      "valeurs": {
+        "demandeTotal": 23492.0
+      }
+    },
+    {
+      "date": "2026-12-10T01:30:00",
+      "valeurs": {
+        "demandeTotal": 23406.0
+      }
+    },
+    {
+      "date": "2026-12-10T01:45:00",
+      "valeurs": {
+        "demandeTotal": 23591.0
+      }
+    },
+    {
+      "date": "2026-12-10T02:00:00",
+      "valeurs": {
+        "demandeTotal": 23399.0
+      }
+    },
+    {
+      "date": "2026-12-10T02:15:00",
+      "valeurs": {
+        "demandeTotal": 23532.0
+      }
+    },
+    {
+      "date": "2026-12-10T02:30:00",
+      "valeurs": {
+        "demandeTotal": 23524.0
+      }
+    },
+    {
+      "date": "2026-12-10T02:45:00",
+      "valeurs": {
+        "demandeTotal": 23616.0
+      }
+    },
+    {
+      "date": "2026-12-10T03:00:00",
+      "valeurs": {
+        "demandeTotal": 23538.0
+      }
+    },
+    {
+      "date": "2026-12-10T03:15:00",
+      "valeurs": {
+        "demandeTotal": 23389.0
+      }
+    },
+    {
+      "date": "2026-12-10T03:30:00",
+      "valeurs": {
+        "demandeTotal": 23419.0
+      }
+    },
+    {
+      "date": "2026-12-10T03:45:00",
+      "valeurs": {
+        "demandeTotal": 23642.0
+      }
+    },
+    {
+      "date": "2026-12-10T04:00:00",
+      "valeurs": {
+        "demandeTotal": 23905.0
+      }
+    },
+    {
+      "date": "2026-12-10T04:15:00",
+      "valeurs": {
+        "demandeTotal": 23755.0
+      }
+    },
+    {
+      "date": "2026-12-10T04:30:00",
+      "valeurs": {
+        "demandeTotal": 23933.0
+      }
+    },
+    {
+      "date": "2026-12-10T04:45:00",
+      "valeurs": {
+        "demandeTotal": 24267.0
+      }
+    },
+    {
+      "date": "2026-12-10T05:00:00",
+      "valeurs": {
+        "demandeTotal": 24460.0
+      }
+    },
+    {
+      "date": "2026-12-10T05:15:00",
+      "valeurs": {
+        "demandeTotal": 24841.0
+      }
+    },
+    {
+      "date": "2026-12-10T05:30:00",
+      "valeurs": {
+        "demandeTotal": 24771.0
+      }
+    },
+    {
+      "date": "2026-12-10T05:45:00",
+      "valeurs": {
+        "demandeTotal": 25346.0
+      }
+    },
+    {
+      "date": "2026-12-10T06:00:00",
+      "valeurs": {
+        "demandeTotal": 25787.0
+      }
+    },
+    {
+      "date": "2026-12-10T06:15:00",
+      "valeurs": {
+        "demandeTotal": 26401.0
+      }
+    },
+    {
+      "date": "2026-12-10T06:30:00",
+      "valeurs": {
+        "demandeTotal": 26735.0
+      }
+    },
+    {
+      "date": "2026-12-10T06:45:00",
+      "valeurs": {
+        "demandeTotal": 27425.0
+      }
+    },
+    {
+      "date": "2026-12-10T07:00:00",
+      "valeurs": {
+        "demandeTotal": 28041.0
+      }
+    },
+    {
+      "date": "2026-12-10T07:15:00",
+      "valeurs": {
+        "demandeTotal": 28300.0
+      }
+    },
+    {
+      "date": "2026-12-10T07:30:00",
+      "valeurs": {
+        "demandeTotal": 28286.0
+      }
+    },
+    {
+      "date": "2026-12-10T07:45:00",
+      "valeurs": {
+        "demandeTotal": 28361.0
+      }
+    },
+    {
+      "date": "2026-12-10T08:00:00",
+      "valeurs": {
+        "demandeTotal": 28273.0
+      }
+    },
+    {
+      "date": "2026-12-10T08:15:00",
+      "valeurs": {
+        "demandeTotal": 28029.0
+      }
+    },
+    {
+      "date": "2026-12-10T08:30:00",
+      "valeurs": {
+        "demandeTotal": 27827.0
+      }
+    },
+    {
+      "date": "2026-12-10T08:45:00",
+      "valeurs": {
+        "demandeTotal": 27518.0
+      }
+    },
+    {
+      "date": "2026-12-10T09:00:00",
+      "valeurs": {
+        "demandeTotal": 27534.0
+      }
+    },
+    {
+      "date": "2026-12-10T09:15:00",
+      "valeurs": {
+        "demandeTotal": 27033.0
+      }
+    },
+    {
+      "date": "2026-12-10T09:30:00",
+      "valeurs": {
+        "demandeTotal": 26796.0
+      }
+    },
+    {
+      "date": "2026-12-10T09:45:00",
+      "valeurs": {
+        "demandeTotal": 26567.0
+      }
+    },
+    {
+      "date": "2026-12-10T10:00:00",
+      "valeurs": {
+        "demandeTotal": 26487.0
+      }
+    },
+    {
+      "date": "2026-12-10T10:15:00",
+      "valeurs": {
+        "demandeTotal": 26094.0
+      }
+    },
+    {
+      "date": "2026-12-10T10:30:00",
+      "valeurs": {
+        "demandeTotal": 26000.0
+      }
+    },
+    {
+      "date": "2026-12-10T10:45:00",
+      "valeurs": {
+        "demandeTotal": 25730.0
+      }
+    },
+    {
+      "date": "2026-12-10T11:00:00",
+      "valeurs": {
+        "demandeTotal": 25474.0
+      }
+    },
+    {
+      "date": "2026-12-10T11:15:00",
+      "valeurs": {
+        "demandeTotal": 25168.0
+      }
+    },
+    {
+      "date": "2026-12-10T11:30:00",
+      "valeurs": {
+        "demandeTotal": 24990.0
+      }
+    },
+    {
+      "date": "2026-12-10T11:45:00",
+      "valeurs": {
+        "demandeTotal": 24912.0
+      }
+    },
+    {
+      "date": "2026-12-10T12:00:00",
+      "valeurs": {
+        "demandeTotal": 24906.0
+      }
+    },
+    {
+      "date": "2026-12-10T12:15:00",
+      "valeurs": {
+        "demandeTotal": 24666.0
+      }
+    },
+    {
+      "date": "2026-12-10T12:30:00",
+      "valeurs": {
+        "demandeTotal": 24417.0
+      }
+    },
+    {
+      "date": "2026-12-10T12:45:00",
+      "valeurs": {
+        "demandeTotal": 24902.0
+      }
+    },
+    {
+      "date": "2026-12-10T13:00:00",
+      "valeurs": {
+        "demandeTotal": 24924.0
+      }
+    },
+    {
+      "date": "2026-12-10T13:15:00",
+      "valeurs": {
+        "demandeTotal": 24903.0
+      }
+    },
+    {
+      "date": "2026-12-10T13:30:00",
+      "valeurs": {
+        "demandeTotal": 24801.0
+      }
+    },
+    {
+      "date": "2026-12-10T13:45:00",
+      "valeurs": {
+        "demandeTotal": 24402.0
+      }
+    },
+    {
+      "date": "2026-12-10T14:00:00",
+      "valeurs": {
+        "demandeTotal": 24274.0
+      }
+    },
+    {
+      "date": "2026-12-10T14:15:00",
+      "valeurs": {
+        "demandeTotal": 24226.0
+      }
+    },
+    {
+      "date": "2026-12-10T14:30:00",
+      "valeurs": {
+        "demandeTotal": 24145.0
+      }
+    },
+    {
+      "date": "2026-12-10T14:45:00",
+      "valeurs": {
+        "demandeTotal": 24172.0
+      }
+    },
+    {
+      "date": "2026-12-10T15:00:00",
+      "valeurs": {
+        "demandeTotal": 24140.0
+      }
+    },
+    {
+      "date": "2026-12-10T15:15:00",
+      "valeurs": {
+        "demandeTotal": 24522.0
+      }
+    },
+    {
+      "date": "2026-12-10T15:30:00",
+      "valeurs": {
+        "demandeTotal": 24832.0
+      }
+    },
+    {
+      "date": "2026-12-10T15:45:00",
+      "valeurs": {
+        "demandeTotal": 25253.0
+      }
+    },
+    {
+      "date": "2026-12-10T16:00:00",
+      "valeurs": {
+        "demandeTotal": 25517.0
+      }
+    },
+    {
+      "date": "2026-12-10T16:15:00",
+      "valeurs": {
+        "demandeTotal": 26124.0
+      }
+    },
+    {
+      "date": "2026-12-10T16:30:00",
+      "valeurs": {
+        "demandeTotal": 26660.0
+      }
+    },
+    {
+      "date": "2026-12-10T16:45:00",
+      "valeurs": {
+        "demandeTotal": 26981.0
+      }
+    },
+    {
+      "date": "2026-12-10T17:00:00",
+      "valeurs": {
+        "demandeTotal": 27226.0
+      }
+    },
+    {
+      "date": "2026-12-10T17:15:00",
+      "valeurs": {
+        "demandeTotal": 27319.0
+      }
+    },
+    {
+      "date": "2026-12-10T17:30:00",
+      "valeurs": {
+        "demandeTotal": 27687.0
+      }
+    },
+    {
+      "date": "2026-12-10T17:45:00",
+      "valeurs": {
+        "demandeTotal": 27705.0
+      }
+    },
+    {
+      "date": "2026-12-10T18:00:00",
+      "valeurs": {
+        "demandeTotal": 27638.0
+      }
+    },
+    {
+      "date": "2026-12-10T18:15:00",
+      "valeurs": {
+        "demandeTotal": 27522.0
+      }
+    },
+    {
+      "date": "2026-12-10T18:30:00",
+      "valeurs": {
+        "demandeTotal": 27551.0
+      }
+    },
+    {
+      "date": "2026-12-10T18:45:00",
+      "valeurs": {
+        "demandeTotal": 27530.0
+      }
+    },
+    {
+      "date": "2026-12-10T19:00:00",
+      "valeurs": {
+        "demandeTotal": 27247.0
+      }
+    },
+    {
+      "date": "2026-12-10T19:15:00",
+      "valeurs": {
+        "demandeTotal": 27266.0
+      }
+    },
+    {
+      "date": "2026-12-10T19:30:00",
+      "valeurs": {
+        "demandeTotal": 26930.0
+      }
+    },
+    {
+      "date": "2026-12-10T19:45:00",
+      "valeurs": {
+        "demandeTotal": 27151.0
+      }
+    },
+    {
+      "date": "2026-12-10T20:00:00",
+      "valeurs": {
+        "demandeTotal": 27056.0
+      }
+    },
+    {
+      "date": "2026-12-10T20:15:00",
+      "valeurs": {
+        "demandeTotal": 26850.0
+      }
+    },
+    {
+      "date": "2026-12-10T20:30:00",
+      "valeurs": {
+        "demandeTotal": 26678.0
+      }
+    },
+    {
+      "date": "2026-12-10T20:45:00",
+      "valeurs": {
+        "demandeTotal": 26829.0
+      }
+    },
+    {
+      "date": "2026-12-10T21:00:00",
+      "valeurs": {
+        "demandeTotal": 26861.0
+      }
+    },
+    {
+      "date": "2026-12-10T21:15:00",
+      "valeurs": {
+        "demandeTotal": 26653.0
+      }
+    },
+    {
+      "date": "2026-12-10T21:30:00",
+      "valeurs": {
+        "demandeTotal": 26196.0
+      }
+    },
+    {
+      "date": "2026-12-10T21:45:00",
+      "valeurs": {
+        "demandeTotal": 26023.0
+      }
+    },
+    {
+      "date": "2026-12-10T22:00:00",
+      "valeurs": {
+        "demandeTotal": 26288.0
+      }
+    },
+    {
+      "date": "2026-12-10T22:15:00",
+      "valeurs": {
+        "demandeTotal": 26152.0
+      }
+    },
+    {
+      "date": "2026-12-10T22:30:00",
+      "valeurs": {
+        "demandeTotal": 25633.0
+      }
+    },
+    {
+      "date": "2026-12-10T22:45:00",
+      "valeurs": {
+        "demandeTotal": 25174.0
+      }
+    },
+    {
+      "date": "2026-12-10T23:00:00",
+      "valeurs": {
+        "demandeTotal": 25058.0
+      }
+    },
+    {
+      "date": "2026-12-10T23:15:00",
+      "valeurs": {
+        "demandeTotal": 24961.0
+      }
+    },
+    {
+      "date": "2026-12-10T23:30:00",
+      "valeurs": {
+        "demandeTotal": 25005.0
+      }
+    },
+    {
+      "date": "2026-12-10T23:45:00",
+      "valeurs": {
+        "demandeTotal": 24615.0
+      }
+    },
+    {
+      "date": "2026-12-11T00:00:00",
+      "valeurs": {
+        "demandeTotal": 24223.0
+      }
+    },
+    {
+      "date": "2026-12-11T00:15:00",
+      "valeurs": {
+        "demandeTotal": 23900.0
+      }
+    },
+    {
+      "date": "2026-12-11T00:30:00",
+      "valeurs": {
+        "demandeTotal": 23814.0
+      }
+    },
+    {
+      "date": "2026-12-11T00:45:00",
+      "valeurs": {
+        "demandeTotal": 24161.0
+      }
+    },
+    {
+      "date": "2026-12-11T01:00:00",
+      "valeurs": {
+        "demandeTotal": 24157.0
+      }
+    },
+    {
+      "date": "2026-12-11T01:15:00",
+      "valeurs": {
+        "demandeTotal": 23843.0
+      }
+    },
+    {
+      "date": "2026-12-11T01:30:00",
+      "valeurs": {
+        "demandeTotal": 24023.0
+      }
+    },
+    {
+      "date": "2026-12-11T01:45:00",
+      "valeurs": {
+        "demandeTotal": 24052.0
+      }
+    },
+    {
+      "date": "2026-12-11T02:00:00",
+      "valeurs": {
+        "demandeTotal": 24311.0
+      }
+    },
+    {
+      "date": "2026-12-11T02:15:00",
+      "valeurs": {
+        "demandeTotal": 24142.0
+      }
+    },
+    {
+      "date": "2026-12-11T02:30:00",
+      "valeurs": {
+        "demandeTotal": 23781.0
+      }
+    },
+    {
+      "date": "2026-12-11T02:45:00",
+      "valeurs": {
+        "demandeTotal": 23971.0
+      }
+    },
+    {
+      "date": "2026-12-11T03:00:00",
+      "valeurs": {
+        "demandeTotal": 23855.0
+      }
+    },
+    {
+      "date": "2026-12-11T03:15:00",
+      "valeurs": {
+        "demandeTotal": 23813.0
+      }
+    },
+    {
+      "date": "2026-12-11T03:30:00",
+      "valeurs": {
+        "demandeTotal": 23730.0
+      }
+    },
+    {
+      "date": "2026-12-11T03:45:00",
+      "valeurs": {
+        "demandeTotal": 23796.0
+      }
+    },
+    {
+      "date": "2026-12-11T04:00:00",
+      "valeurs": {
+        "demandeTotal": 23959.0
+      }
+    },
+    {
+      "date": "2026-12-11T04:15:00",
+      "valeurs": {
+        "demandeTotal": 24328.0
+      }
+    },
+    {
+      "date": "2026-12-11T04:30:00",
+      "valeurs": {
+        "demandeTotal": 24308.0
+      }
+    },
+    {
+      "date": "2026-12-11T04:45:00",
+      "valeurs": {
+        "demandeTotal": 24395.0
+      }
+    },
+    {
+      "date": "2026-12-11T05:00:00",
+      "valeurs": {
+        "demandeTotal": 24598.0
+      }
+    },
+    {
+      "date": "2026-12-11T05:15:00",
+      "valeurs": {
+        "demandeTotal": 25120.0
+      }
+    },
+    {
+      "date": "2026-12-11T05:30:00",
+      "valeurs": {
+        "demandeTotal": 25246.0
+      }
+    },
+    {
+      "date": "2026-12-11T05:45:00",
+      "valeurs": {
+        "demandeTotal": 25886.0
+      }
+    },
+    {
+      "date": "2026-12-11T06:00:00",
+      "valeurs": {
+        "demandeTotal": 26338.0
+      }
+    },
+    {
+      "date": "2026-12-11T06:15:00",
+      "valeurs": {
+        "demandeTotal": 27122.0
+      }
+    },
+    {
+      "date": "2026-12-11T06:30:00",
+      "valeurs": {
+        "demandeTotal": 27231.0
+      }
+    },
+    {
+      "date": "2026-12-11T06:45:00",
+      "valeurs": {
+        "demandeTotal": 27608.0
+      }
+    },
+    {
+      "date": "2026-12-11T07:00:00",
+      "valeurs": {
+        "demandeTotal": 27789.0
+      }
+    },
+    {
+      "date": "2026-12-11T07:15:00",
+      "valeurs": {
+        "demandeTotal": 28250.0
+      }
+    },
+    {
+      "date": "2026-12-11T07:30:00",
+      "valeurs": {
+        "demandeTotal": 28469.0
+      }
+    },
+    {
+      "date": "2026-12-11T07:45:00",
+      "valeurs": {
+        "demandeTotal": 28492.0
+      }
+    },
+    {
+      "date": "2026-12-11T08:00:00",
+      "valeurs": {
+        "demandeTotal": 28312.0
+      }
+    },
+    {
+      "date": "2026-12-11T08:15:00",
+      "valeurs": {
+        "demandeTotal": 28304.0
+      }
+    },
+    {
+      "date": "2026-12-11T08:30:00",
+      "valeurs": {
+        "demandeTotal": 28321.0
+      }
+    },
+    {
+      "date": "2026-12-11T08:45:00",
+      "valeurs": {
+        "demandeTotal": 28194.0
+      }
+    },
+    {
+      "date": "2026-12-11T09:00:00",
+      "valeurs": {
+        "demandeTotal": 27950.0
+      }
+    },
+    {
+      "date": "2026-12-11T09:15:00",
+      "valeurs": {
+        "demandeTotal": 27657.0
+      }
+    },
+    {
+      "date": "2026-12-11T09:30:00",
+      "valeurs": {
+        "demandeTotal": 26923.0
+      }
+    },
+    {
+      "date": "2026-12-11T09:45:00",
+      "valeurs": {
+        "demandeTotal": 26901.0
+      }
+    },
+    {
+      "date": "2026-12-11T10:00:00",
+      "valeurs": {
+        "demandeTotal": 26719.0
+      }
+    },
+    {
+      "date": "2026-12-11T10:15:00",
+      "valeurs": {
+        "demandeTotal": 26410.0
+      }
+    },
+    {
+      "date": "2026-12-11T10:30:00",
+      "valeurs": {
+        "demandeTotal": 26243.0
+      }
+    },
+    {
+      "date": "2026-12-11T10:45:00",
+      "valeurs": {
+        "demandeTotal": 21696.0
+      }
+    },
+    {
+      "date": "2026-12-11T11:00:00",
+      "valeurs": {
+        "demandeTotal": 21719.0
+      }
+    },
+    {
+      "date": "2026-12-11T11:15:00",
+      "valeurs": {
+        "demandeTotal": 19918.0
+      }
+    },
+    {
+      "date": "2026-12-11T11:30:00",
+      "valeurs": {
+        "demandeTotal": 19715.0
+      }
+    },
+    {
+      "date": "2026-12-11T11:45:00",
+      "valeurs": {}
+    },
+    {
+      "date": "2026-12-11T12:00:00",
+      "valeurs": {}
+    },
+    {
+      "date": "2026-12-11T12:15:00",
+      "valeurs": {}
+    },
+    {
+      "date": "2026-12-11T12:30:00",
+      "valeurs": {}
+    },
+    {
+      "date": "2026-12-11T12:45:00",
+      "valeurs": {}
+    },
+    {
+      "date": "2026-12-11T13:00:00",
+      "valeurs": {}
+    },
+    {
+      "date": "2026-12-11T13:15:00",
+      "valeurs": {}
+    },
+    {
+      "date": "2026-12-11T13:30:00",
+      "valeurs": {}
+    },
+    {
+      "date": "2026-12-11T13:45:00",
+      "valeurs": {}
+    },
+    {
+      "date": "2026-12-11T14:00:00",
+      "valeurs": {}
+    },
+    {
+      "date": "2026-12-11T14:15:00",
+      "valeurs": {}
+    },
+    {
+      "date": "2026-12-11T14:30:00",
+      "valeurs": {}
+    },
+    {
+      "date": "2026-12-11T14:45:00",
+      "valeurs": {}
+    },
+    {
+      "date": "2026-12-11T15:00:00",
+      "valeurs": {}
+    },
+    {
+      "date": "2026-12-11T15:15:00",
+      "valeurs": {}
+    },
+    {
+      "date": "2026-12-11T15:30:00",
+      "valeurs": {}
+    },
+    {
+      "date": "2026-12-11T15:45:00",
+      "valeurs": {}
+    },
+    {
+      "date": "2026-12-11T16:00:00",
+      "valeurs": {}
+    },
+    {
+      "date": "2026-12-11T16:15:00",
+      "valeurs": {}
+    },
+    {
+      "date": "2026-12-11T16:30:00",
+      "valeurs": {}
+    },
+    {
+      "date": "2026-12-11T16:45:00",
+      "valeurs": {}
+    },
+    {
+      "date": "2026-12-11T17:00:00",
+      "valeurs": {}
+    },
+    {
+      "date": "2026-12-11T17:15:00",
+      "valeurs": {}
+    },
+    {
+      "date": "2026-12-11T17:30:00",
+      "valeurs": {}
+    },
+    {
+      "date": "2026-12-11T17:45:00",
+      "valeurs": {}
+    },
+    {
+      "date": "2026-12-11T18:00:00",
+      "valeurs": {}
+    },
+    {
+      "date": "2026-12-11T18:15:00",
+      "valeurs": {}
+    },
+    {
+      "date": "2026-12-11T18:30:00",
+      "valeurs": {}
+    },
+    {
+      "date": "2026-12-11T18:45:00",
+      "valeurs": {}
+    },
+    {
+      "date": "2026-12-11T19:00:00",
+      "valeurs": {}
+    },
+    {
+      "date": "2026-12-11T19:15:00",
+      "valeurs": {}
+    },
+    {
+      "date": "2026-12-11T19:30:00",
+      "valeurs": {}
+    },
+    {
+      "date": "2026-12-11T19:45:00",
+      "valeurs": {}
+    },
+    {
+      "date": "2026-12-11T20:00:00",
+      "valeurs": {}
+    },
+    {
+      "date": "2026-12-11T20:15:00",
+      "valeurs": {}
+    },
+    {
+      "date": "2026-12-11T20:30:00",
+      "valeurs": {}
+    },
+    {
+      "date": "2026-12-11T20:45:00",
+      "valeurs": {}
+    },
+    {
+      "date": "2026-12-11T21:00:00",
+      "valeurs": {}
+    },
+    {
+      "date": "2026-12-11T21:15:00",
+      "valeurs": {}
+    },
+    {
+      "date": "2026-12-11T21:30:00",
+      "valeurs": {}
+    },
+    {
+      "date": "2026-12-11T21:45:00",
+      "valeurs": {}
+    },
+    {
+      "date": "2026-12-11T22:00:00",
+      "valeurs": {}
+    },
+    {
+      "date": "2026-12-11T22:15:00",
+      "valeurs": {}
+    },
+    {
+      "date": "2026-12-11T22:30:00",
+      "valeurs": {}
+    },
+    {
+      "date": "2026-12-11T22:45:00",
+      "valeurs": {}
+    },
+    {
+      "date": "2026-12-11T23:00:00",
+      "valeurs": {}
+    },
+    {
+      "date": "2026-12-11T23:15:00",
+      "valeurs": {}
+    },
+    {
+      "date": "2026-12-11T23:30:00",
+      "valeurs": {}
+    },
+    {
+      "date": "2026-12-11T23:45:00",
+      "valeurs": {}
+    }
+  ]
+}
