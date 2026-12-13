@@ -108,14 +108,15 @@ def extraire_centrales(html):
 
 
 if __name__ == "__main__":
+    from src.affichage import mw
     from src.journal import configurer_journal
 
     configurer_journal()
     centrales = extraire_centrales(telecharger_page())
 
     total = sum(c["puissance_mw"] for c in centrales)
-    print(f"{len(centrales)} centrales, puissance totale : {total:,.0f} MW".replace(",", " "))
+    print(f"{len(centrales)} centrales, puissance totale : {mw(total)}")
 
     print("Les 5 plus puissantes :")
     for c in sorted(centrales, key=lambda c: c["puissance_mw"], reverse=True)[:5]:
-        print(f"  {c['nom']:<30} {c['puissance_mw']:>8,.0f} MW".replace(",", " "))
+        print(f"  {c['nom']:<30} {mw(c['puissance_mw']):>10}")

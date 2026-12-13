@@ -15,6 +15,10 @@ def test_mw_separe_les_milliers_par_une_espace():
     assert mw(28247) == "28 247 MW"
 
 
+def test_mw_arrondit_au_lieu_de_tronquer():
+    assert mw(28247.9) == "28 248 MW"
+
+
 def test_barre_la_plus_courte_et_la_plus_longue():
     assert len(barre(100, 100, 200)) == 1
     assert len(barre(200, 100, 200)) == 40

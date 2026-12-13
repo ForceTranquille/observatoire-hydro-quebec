@@ -4,7 +4,7 @@ LARGEUR_CADRE = 62
 
 def mw(valeur):
     """Formate un nombre de mégawatts avec une espace comme séparateur de milliers."""
-    return f"{int(valeur):,} MW".replace(",", " ")
+    return f"{round(valeur):,} MW".replace(",", " ")
 
 
 def titre(texte):
