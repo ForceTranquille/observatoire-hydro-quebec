@@ -20,3 +20,13 @@ def test_la_vraie_source_se_transforme_sans_erreur():
 
     assert len(df) == donnees["nbDateAvecData"]
     assert df["demande_mw"].between(10_000, 45_000).all()
+
+
+
+
+def test_open_meteo_repond_avec_deux_listes_de_meme_longueur():
+    from src.collecte.api_meteo import telecharger_meteo
+
+    horaire = telecharger_meteo()["hourly"]
+
+    assert len(horaire["time"]) == len(horaire["temperature_2m"]) > 0
