@@ -83,9 +83,6 @@ def test_ne_modifie_pas_le_dataframe_original():
 
     assert list(df.columns) == ["date", "demande_mw"]
 
-
-
-
 # --- meteo_vers_dataframe ---
 
 METEO = {
