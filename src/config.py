@@ -22,3 +22,9 @@ PARAMS_METEO = {
     "forecast_days": 1,
     "timezone": "America/Toronto",
 }
+
+# Source 2 : centrales hydroélectriques du Québec (Wikipédia, licence CC BY-SA)
+URL_CENTRALES = "https://fr.wikipedia.org/wiki/Liste_des_centrales_hydro%C3%A9lectriques_au_Qu%C3%A9bec"
+
+# Identité envoyée aux sites web : un collecteur honnête dit qui il est
+USER_AGENT = "observatoire-hydro-quebec/1.0 (projet etudiant; rabi.marhoum@outlook.com)"
