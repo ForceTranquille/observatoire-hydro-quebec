@@ -1,0 +1,42 @@
+sequenceDiagram
+    autonumber
+    actor A as Analyste ou Planificateur
+    participant P as pipeline
+    participant C as collecte
+    participant S as stockage
+    participant Q as qualite
+    participant F as fusion
+    participant G as graphiques
+
+    A->>P: python -m src.pipeline
+    loop Pour chaque source : demande, météo, centrales
+        P->>C: télécharger()
+        alt Collecte réussie
+            C-->>P: données
+            P->>S: sauvegarder_json()
+        else ErreurCollecte
+            C-->>P: erreur
+            P->>S: dernier_fichier()
+            alt Fichier de secours trouvé
+                S-->>P: dernier fichier brut
+                Note over P: WARNING dans le journal
+            else Aucun secours
+                P-->>A: CRITICAL · code de sortie 1
+            end
+        end
+    end
+    P->>S: lire tous les fichiers bruts de demande
+    P->>Q: controler_qualite(historique)
+    Q-->>P: doublons retirés, trous et anomalies signalés
+    P->>F: demande_par_heure() puis fusionner()
+    P->>F: ajouter_taux_utilisation(capacité)
+    F-->>P: tableau horaire consolidé
+    P->>S: sauvegarder_csv()
+    P->>G: generer_graphiques(tableau)
+    alt Graphiques réussis
+        G-->>P: 3 images PNG dans docs/captures
+    else Erreur de tracé
+        G-->>P: exception
+        Note over P: ERROR dans le journal, le CSV reste valide
+    end
+    P-->>A: résumé · code de sortie 0

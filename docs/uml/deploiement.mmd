@@ -1,0 +1,26 @@
+flowchart LR
+    subgraph PC["«appareil» Poste Windows"]
+        direction TB
+        TS["«service» Planificateur de tâches<br/>toutes les 6 heures"]
+        BAT["collecter.bat"]
+        PY["«environnement» Python .venv<br/>src.pipeline"]
+        RAW[("data/raw<br/>JSON")]
+        PROC[("data/processed<br/>CSV")]
+        LOG[("logs/pipeline.log")]
+        CAP[("docs/captures<br/>PNG")]
+        TS --> BAT --> PY
+        PY --> RAW & PROC & LOG & CAP
+    end
+    subgraph Web["«nuage» Internet"]
+        HQ["hydroquebec.com<br/>HTTPS · JSON"]
+        OM["api.open-meteo.com<br/>HTTPS · JSON"]
+        WP["fr.wikipedia.org<br/>HTTPS · HTML"]
+    end
+    subgraph AWS["«nuage» AWS, prévu"]
+        S3I[("S3 input")]
+        GL["Glue · Athena"]
+        S3O[("S3 output")]
+        S3I --> GL --> S3O
+    end
+    PY -- HTTPS --> HQ & OM & WP
+    PROC -. boto3 .-> S3I

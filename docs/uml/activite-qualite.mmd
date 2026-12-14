@@ -1,0 +1,14 @@
+flowchart TD
+    D([Historique de la demande]) --> T[Trier par date]
+    T --> DD{Même date<br/>plusieurs fois ?}
+    DD -- oui --> K[Garder la valeur<br/>collectée en dernier]
+    DD -- non --> TR
+    K --> TR{Écart avec la mesure<br/>précédente &gt; 15 min ?}
+    TR -- oui --> W1[WARNING : trou<br/>variation non calculée]
+    TR -- non --> V[Calculer la variation]
+    V --> S{Variation &gt;<br/>2 000 MW ?}
+    S -- oui --> A[anomalie = vrai<br/>WARNING]
+    S -- non --> N[anomalie = faux]
+    W1 --> N
+    A --> F([Mesure conservée et annotée])
+    N --> F

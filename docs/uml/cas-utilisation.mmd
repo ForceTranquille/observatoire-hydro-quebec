@@ -1,0 +1,31 @@
+flowchart LR
+    Analyste(["👤 Analyste"])
+    Planif(["⏱ Planificateur de tâches"])
+    HQ[["Hydro-Québec<br/>API"]]
+    OM[["Open-Meteo<br/>API"]]
+    WP[["Wikipédia<br/>site web"]]
+
+    subgraph S["Observatoire Hydro-Québec"]
+        direction TB
+        UC1(("Lancer le pipeline"))
+        UC2(("Collecter les sources"))
+        UC3(("Vérifier le robots.txt"))
+        UC4(("Contrôler la qualité"))
+        UC5(("Consolider les données"))
+        UC6(("Consulter le résumé"))
+        UC7(("Lire le journal"))
+        UC8(("Utiliser le fichier<br/>brut de secours"))
+    end
+
+    Analyste --- UC1
+    Analyste --- UC6
+    Analyste --- UC7
+    Planif --- UC1
+    UC1 -. "include" .-> UC2
+    UC1 -. "include" .-> UC4
+    UC1 -. "include" .-> UC5
+    UC2 -. "include" .-> UC3
+    UC8 -. "extend" .-> UC2
+    UC2 --- HQ
+    UC2 --- OM
+    UC3 --- WP

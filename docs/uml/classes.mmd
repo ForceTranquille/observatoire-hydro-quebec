@@ -1,0 +1,85 @@
+classDiagram
+    direction TB
+    class Exception
+    class ErreurCollecte {
+        «exception»
+    }
+    Exception <|-- ErreurCollecte
+
+    class api_demande {
+        «module»
+        +telecharger_demande(url, timeout) dict
+    }
+    class api_meteo {
+        «module»
+        +telecharger_meteo(url, params, timeout) dict
+    }
+    class robots {
+        «module»
+        +url_robots(url) str
+        +analyser_robots(texte) RobotFileParser
+        +peut_collecter(url, agent) bool
+    }
+    class scraping_centrales {
+        «module»
+        +telecharger_page(url, agent, timeout) str
+        +nettoyer_nombre(texte) float
+        +trouver_tableau_centrales(soupe) Tag
+        +extraire_centrales(html) list
+    }
+    class transformation {
+        «module»
+        +extraire_mesures(donnees) list
+        +vers_dataframe(mesures) DataFrame
+        +enrichir(df) DataFrame
+        +meteo_vers_dataframe(donnees) DataFrame
+    }
+    class qualite {
+        «module»
+        +retirer_doublons(df) DataFrame
+        +signaler_trous(df) int
+        +signaler_variations_brusques(df, seuil_mw) DataFrame
+        +controler_qualite(df, seuil_mw) DataFrame
+    }
+    class fusion {
+        «module»
+        +demande_par_heure(df) DataFrame
+        +fusionner(demande_horaire, meteo) DataFrame
+        +ajouter_taux_utilisation(df, capacite_mw) DataFrame
+    }
+    class stockage {
+        «module»
+        +formater_date_fichier(moment) str
+        +sauvegarder_json(donnees, dossier, prefixe, moment) Path
+        +lire_json(chemin) dict
+        +sauvegarder_csv(df, dossier, prefixe, moment) Path
+        +dernier_fichier(dossier, prefixe) Path
+    }
+    class graphiques {
+        «module»
+        +tracer_profil_horaire(df, dossier) Path
+        +tracer_demande_temperature(df, dossier) Path
+        +tracer_chronologie(df, dossier) Path
+        +generer_graphiques(df, dossier) list
+    }
+    class pipeline {
+        «point d'entrée»
+        +collecter(nom, telecharger, prefixe, dossier) dict
+        +charger_historique_demande(dossier) DataFrame
+        +executer() tuple
+        +main() int
+    }
+
+    api_demande ..> ErreurCollecte : lève
+    api_meteo ..> ErreurCollecte : lève
+    scraping_centrales ..> ErreurCollecte : lève
+    scraping_centrales ..> robots : utilise
+    pipeline ..> api_demande
+    pipeline ..> api_meteo
+    pipeline ..> scraping_centrales
+    pipeline ..> transformation
+    pipeline ..> qualite
+    pipeline ..> fusion
+    pipeline ..> stockage
+    pipeline ..> graphiques
+    pipeline ..> ErreurCollecte : rattrape

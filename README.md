@@ -1,347 +1,288 @@
+<div align="center">
+
 # Observatoire Hydro-Québec
 
-Collecte, nettoyage et analyse de la demande d'électricité au Québec à partir des données ouvertes d'Hydro-Québec.
+**Un pipeline de collecte qui réunit trois sources ouvertes pour comprendre quand et pourquoi le Québec consomme le plus d'électricité.**
 
-> **Question de recherche**
-> Comment la demande d'électricité au Québec varie-t-elle selon l'heure de la journée ?
+La demande d'Hydro-Québec aux 15 minutes, la température heure par heure et la puissance des centrales sont collectées, vérifiées, puis consolidées en un seul tableau horaire, prêt pour l'analyse et la modélisation.
 
-Projet réalisé dans le cadre du cours **420-C71-BB – Collecte de données**, Collège de Bois-de-Boulogne.
+[![Python 3.12+](https://img.shields.io/badge/Python-3.12%2B-3776AB?logo=python&logoColor=white)](https://www.python.org)
+[![pandas 3](https://img.shields.io/badge/pandas-3-150458?logo=pandas&logoColor=white)](https://pandas.pydata.org)
+[![Beautiful Soup](https://img.shields.io/badge/scraping-Beautiful_Soup-4B8BBE)](https://www.crummy.com/software/BeautifulSoup/)
+[![Tests](https://img.shields.io/badge/tests-112-2EA44F?logo=pytest&logoColor=white)](#qualité)
+[![Sources](https://img.shields.io/badge/sources-3_ouvertes-0B3D6B)](#les-trois-sources)
+[![UML](https://img.shields.io/badge/conception-6_diagrammes_UML-6A4CE2)](docs/conception.md)
 
----
+![Profil horaire de la demande d'électricité au Québec, une courbe par jour complet : deux pointes par jour](docs/captures/profil-horaire.png)
 
-## Table des matières
+<sub>Graphique redessiné automatiquement à chaque collecte, à partir des vraies données d'Hydro-Québec.</sub>
 
-1. [Contexte](#1-contexte)
-2. [Sources de données](#2-sources-de-données)
-3. [Structure de la source principale](#3-structure-de-la-source-principale)
-4. [Architecture du projet](#4-architecture-du-projet)
-5. [Workflow du pipeline](#5-workflow-du-pipeline)
-6. [Installation](#6-installation)
-7. [Utilisation](#7-utilisation)
-8. [Description des modules](#8-description-des-modules)
-9. [Dictionnaire de données](#9-dictionnaire-de-données)
-10. [Qualité des données](#10-qualité-des-données)
-11. [Tests](#11-tests)
-12. [Éthique et conditions d'utilisation](#12-éthique-et-conditions-dutilisation)
-13. [Avancement](#13-avancement)
-14. [Pistes d'évolution](#14-pistes-dévolution)
-15. [Auteur](#15-auteur)
+</div>
 
----
+## Sommaire
 
-## 1. Contexte
+- [Pourquoi ce projet](#pourquoi-ce-projet)
+- [Fonctionnalités](#fonctionnalités)
+- [Premiers résultats](#premiers-résultats)
+- [Les trois sources](#les-trois-sources)
+- [Architecture](#architecture)
+- [Le cœur : un contrôle de qualité qui signale sans cacher](#le-cœur--un-contrôle-de-qualité-qui-signale-sans-cacher)
+- [Conception](#conception)
+- [Décisions techniques](#décisions-techniques)
+- [Éthique et sécurité](#éthique-et-sécurité)
+- [Qualité](#qualité)
+- [Démarrage rapide](#démarrage-rapide)
+- [Livrable](#livrable)
+- [Limites connues](#limites-connues)
+- [Documentation détaillée](#documentation-détaillée)
+- [Feuille de route](#feuille-de-route)
+- [Auteur](#auteur)
 
-Le Québec consomme beaucoup d'électricité en hiver, surtout à cause du chauffage. Hydro-Québec doit ajuster sa production en temps réel pour répondre à la demande, et ce sont les heures de pointe qui coûtent le plus cher au réseau.
+## Pourquoi ce projet
 
-Comprendre **quand** la demande monte et redescend au cours d'une journée permet de :
+Hydro-Québec publie sa demande d'électricité en temps réel, mais seulement sur une fenêtre de 48 heures. Ce qui n'est pas collecté disparaît. Et un chiffre seul ne dit pas grand-chose : 28 000 MW un matin de décembre, est-ce beaucoup ? Est-ce le froid ? L'heure de pointe ? Que reste-t-il comme marge au réseau ?
 
-- repérer les pointes du matin et de fin de journée ;
-- comparer les jours de semaine et les fins de semaine ;
-- préparer une base de données propre pour un futur modèle de prévision.
+Ce projet répond à une question précise :
 
-Ce projet se concentre sur la **collecte** et la **préparation** des données. L'analyse prédictive n'en fait pas partie.
+> **Comment la demande d'électricité au Québec varie-t-elle selon l'heure de la journée et la température, et quelle part de la capacité de production les pointes représentent-elles ?**
 
----
+Pour y répondre, il faut trois sources qui n'ont ni la même fréquence, ni le même format, ni le même mode d'accès. Le pipeline les collecte, garde une copie intacte de chaque collecte, contrôle leur qualité et les consolide en un seul tableau horaire. Ce tableau servira ensuite de base à un modèle de prévision de la demande.
 
-## 2. Sources de données
+Projet réalisé dans le cadre du cours **420-C71-BB – Collecte de données**, au Collège de Bois-de-Boulogne.
 
-| # | Source | Méthode | Format | Mise à jour |
-|---|--------|---------|--------|-------------|
-| 1 | Demande d'électricité au Québec (Hydro-Québec) | Appel d'API (requête HTTP) | JSON | Aux 15 minutes |
-| 2 | *À déterminer* | Web scraping (BeautifulSoup) | HTML | *À préciser* |
+## Fonctionnalités
 
-**Source 1**
+| Étape | Ce qu'elle fait |
+|---|---|
+| **Collecte par API** | Télécharge la demande d'Hydro-Québec (JSON, aux 15 minutes) et la température horaire de Montréal (Open-Meteo). Gère les délais dépassés, les codes HTTP, le JSON invalide et les structures inattendues. |
+| **Collecte par scraping** | Vérifie le `robots.txt`, s'identifie avec un `User-Agent`, puis extrait le tableau des centrales hydroélectriques de Wikipédia avec Beautiful Soup. |
+| **Zone brute** | Sauvegarde chaque collecte, telle que reçue, dans un fichier JSON daté. Rien n'y est jamais modifié. |
+| **Historique** | Combine tous les fichiers bruts pour dépasser la fenêtre de 48 heures de la source. |
+| **Contrôle de qualité** | Retire les doublons, signale les trous dans la série et les variations brusques, sans supprimer aucune mesure. |
+| **Consolidation** | Passe la demande à l'heure, la fusionne avec la température, calcule le taux d'utilisation de la capacité et ajoute l'heure, le jour et le type de jour. |
+| **Chargement** | Écrit le tableau consolidé en CSV, lisible dans Excel avec les accents. |
+| **Graphiques** | Redessine les trois graphiques du README à partir du dernier tableau. Une erreur de tracé ne fait jamais échouer la collecte. |
+| **Résilience** | Si une source ne répond pas, le pipeline se rabat sur son dernier fichier brut et continue. |
+| **Automatisation** | Une seule commande, un code de sortie, un journal, et une exécution planifiée toutes les 6 heures. |
 
-```
-https://www.hydroquebec.com/data/documents-donnees/donnees-ouvertes/json/demande.json
-```
+## Premiers résultats
 
-Le fichier couvre une fenêtre d'environ 48 heures : la veille et la journée en cours. Pour bâtir un historique, le pipeline doit donc être exécuté régulièrement, et chaque collecte est conservée.
+Sur les données collectées du 10 au 14 décembre 2026 :
 
-**Source 2**
+- **Deux pointes par jour.** Le matin entre 7 h et 8 h, et en fin de journée vers 17 h–18 h. Le creux se situe la nuit, vers 3 h.
+- **La pointe la plus haute** atteint 28 492 MW (le 11 décembre à 7 h 45), soit environ **77 %** de la puissance hydroélectrique installée.
+- **Le dimanche, la pointe du matin est plus faible et plus tardive** : 26 100 MW à 8 h, contre plus de 28 200 MW en semaine.
+- **La température pèse sur le niveau de la demande.** La nuit, quand les habitudes de vie jouent peu, chaque degré de plus fait baisser la demande d'environ **470 MW**.
 
-La deuxième source sera choisie à l'étape 8. Elle doit être une page HTML publique, autorisée par le fichier `robots.txt` du site, et apporter une information qui complète la demande.
+![Demande de nuit selon la température à Montréal, avec la droite de tendance](docs/captures/demande-temperature.png)
 
----
+La réponse à la question de recherche est donc double : **les habitudes de vie fixent l'heure des pointes, et la température fixe leur niveau.**
 
-## 3. Structure de la source principale
+> Ces résultats portent sur quelques jours seulement. Ils illustrent la méthode et deviendront plus solides à mesure que l'historique s'allonge.
+>
+> Les graphiques de ce README sont redessinés à chaque collecte par `src/graphiques.py` : ils montrent toujours les dernières données. Les chiffres du texte restent ceux de la semaine du 10 au 14 décembre.
 
-Avant d'écrire le code, la source a été examinée dans le navigateur. Voici sa structure, simplifiée :
+## Les trois sources
 
-```json
-{
-  "dateStart": "2026-12-10T00:00:00",
-  "dateEnd": "2026-12-12T00:00:00",
-  "recentHour": "2026-12-11T00:30:00",
-  "indexDonneePlusRecent": 98,
-  "nbDateAvecData": 99,
-  "details": [
-    {
-      "date": "2026-12-10T00:00:00",
-      "valeurs": { "demandeTotal": 24015 }
-    },
-    {
-      "date": "2026-12-11T00:45:00",
-      "valeurs": { }
-    }
-  ]
-}
-```
+| # | Source | Méthode | Fréquence | Ce qu'elle apporte | Licence |
+|---|---|---|---|---|---|
+| 1 | [Demande d'électricité au Québec](https://www.hydroquebec.com/documents-donnees/donnees-ouvertes/), Hydro-Québec | API JSON | 15 minutes | Demande totale en MW, sur 48 heures | CC BY-NC 4.0 |
+| 2 | [Centrales hydroélectriques au Québec](https://fr.wikipedia.org/wiki/Liste_des_centrales_hydro%C3%A9lectriques_au_Qu%C3%A9bec), Wikipédia | Scraping HTML | Fixe | Puissance installée de 63 centrales | CC BY-SA 4.0 |
+| 3 | [Open-Meteo](https://open-meteo.com/) | API JSON | 1 heure | Température à Montréal | CC BY 4.0 |
 
-Ce qu'il faut retenir :
+Chaque source a demandé son propre travail d'observation avant d'écrire une ligne de code :
 
-- La racine est un **objet**. Les mesures sont dans la liste `details`.
-- Chaque mesure contient une `date` et un sous-objet `valeurs`. La demande se lit donc sur deux niveaux : `details[i]["valeurs"]["demandeTotal"]`.
-- Les dates sont au format **ISO 8601**, sans fuseau horaire : il s'agit de l'heure locale du Québec.
-- Les créneaux qui suivent `recentHour` sont présents, mais `valeurs` y est **vide**. Ce sont des mesures à venir, qu'il faut écarter.
-- `nbDateAvecData` indique combien de mesures sont réellement remplies. Ce nombre sert de contrôle après le nettoyage.
+- **Hydro-Québec** range ses mesures dans une liste `details`, avec la valeur sur deux niveaux (`valeurs.demandeTotal`). Les créneaux futurs sont présents mais vides, et la demande arrive en décimal même si le navigateur affiche un entier.
+- **Open-Meteo** envoie deux listes parallèles, les heures d'un côté et les températures de l'autre, associées par leur position. Les heures futures contiennent des prévisions.
+- **Wikipédia** écrit les nombres à la française (`1 903` avec une espace insécable, `204,5` avec une virgule) et colle des notes de bas de page aux noms.
 
----
+**Validation croisée de la source scrapée :** 63 centrales pour 36 778 MW, contre 62 centrales et 36 885 MW dans le rapport annuel 2023 d'Hydro-Québec. L'écart est de 0,3 %.
 
-## 4. Architecture du projet
+## Architecture
+
+Un découpage ETL strict : chaque module a une seule responsabilité. La collecte ne nettoie rien, la transformation ne télécharge rien, et le pipeline se contente d'enchaîner les étapes. Le schéma du flux est dans la [conception](docs/conception.md#architecture-etl).
+
+| Couche | Modules | Rôle |
+|---|---|---|
+| **Extraction** | `collecte/api_demande.py`, `api_meteo.py`, `robots.py`, `scraping_centrales.py`, `erreurs.py` | Deux API JSON et un scraper. Toutes les pannes deviennent une seule `ErreurCollecte`. |
+| **Transformation** | `transformation.py`, `qualite.py`, `fusion.py` | JSON vers DataFrame typé, contrôle de qualité, passage à l'heure et fusion. |
+| **Chargement** | `stockage.py` | Zone brute JSON datée, tableau final en CSV. |
+| **Orchestration** | `pipeline.py`, `journal.py`, `config.py`, `affichage.py`, `graphiques.py` | Point d'entrée unique, journal, paramètres, résumé et graphiques. |
 
 ```
 observatoire-hydro-quebec/
-│
-├── data/
-│   ├── raw/                  # Fichiers bruts, tels que reçus des sources
-│   └── processed/            # Données nettoyées, prêtes pour l'analyse
-│
-├── docs/                     # Diagrammes, notes, rapport
-│
 ├── src/
-│   ├── __init__.py
-│   ├── config.py             # URL, chemins et paramètres centralisés
-│   ├── collecte/
-│   │   ├── __init__.py
-│   │   ├── api_demande.py    # Source 1 : téléchargement du JSON
-│   │   └── scraping.py       # Source 2 : extraction HTML
-│   ├── stockage.py           # Sauvegarde et lecture des fichiers
-│   ├── transformation.py     # JSON → DataFrame, nettoyage, enrichissement
-│   └── pipeline.py           # Point d'entrée : enchaîne toutes les étapes
-│
-├── tests/
-│   ├── test_api_demande.py
-│   ├── test_scraping.py
-│   ├── test_stockage.py
-│   └── test_transformation.py
-│
-├── .gitignore
-├── requirements.txt
-└── README.md
+│   ├── collecte/            Extraction : deux API, un scraper, le robots.txt
+│   ├── transformation.py    JSON → DataFrame typé et enrichi
+│   ├── qualite.py           Doublons, trous, variations brusques
+│   ├── fusion.py            Passage à l'heure, fusion, taux d'utilisation
+│   ├── stockage.py          Zone brute JSON, CSV, dernier fichier
+│   ├── graphiques.py        Graphiques redessinés à chaque collecte
+│   ├── pipeline.py          Point d'entrée unique
+│   └── config.py            URL, paramètres, chemins, seuil
+├── tests/                   Un fichier de tests par module, et un vrai fichier figé
+├── docs/                    Guide technique, conception UML, captures, exemple de livrable
+└── collecter.bat            Lancement par le Planificateur de tâches Windows
 ```
 
-**Principe de conception :** chaque module a une seule responsabilité. La collecte ne nettoie pas, la transformation ne télécharge rien, et le pipeline se contente d'appeler les fonctions dans le bon ordre. On peut ainsi tester, comprendre et remplacer chaque pièce séparément.
+## Le cœur : un contrôle de qualité qui signale sans cacher
 
----
+Le 11 décembre à 10 h 45, la demande passe de 26 243 MW à 21 696 MW, soit **−4 547 MW en 15 minutes**, puis reste basse. Cette chute a servi de cas réel pour construire le contrôle de qualité.
 
-## 5. Workflow du pipeline
+![Chronologie de la demande : trous de collecte en gris, heures signalées en rouge](docs/captures/qualite-chronologie.png)
 
-```mermaid
-flowchart TD
-    A([Début]) --> B[Lire la configuration]
-    B --> C[Source 1 : appel HTTP du JSON]
-    C --> D{Réponse 200 ?}
-    D -- Non --> E[Journaliser l'erreur et arrêter]
-    D -- Oui --> F[Sauvegarder le brut dans data/raw]
-    F --> G[Extraire la liste details]
-    G --> H[Écarter les créneaux sans valeur]
-    H --> I[Convertir en DataFrame]
-    I --> J[Typer les colonnes : date, entier]
-    J --> K[Ajouter heure, jour, type de jour]
-    K --> L[Source 2 : scraping HTML]
-    L --> M[Fusionner les deux sources]
-    M --> N[Contrôles de qualité]
-    N --> O[Sauvegarder dans data/processed]
-    O --> P([Fin])
+La démarche suivie, de l'observation à la décision :
+
+1. **Hypothèse** : une valeur provisoire, corrigée plus tard par Hydro-Québec.
+2. **Test** : deux collectes à 14 minutes d'intervalle donnent la même valeur. Hypothèse écartée.
+3. **Voisines** : ce n'est pas un point isolé, mais un changement de niveau soutenu.
+4. **Météo** : +1 °C, une variation normale qui n'explique rien.
+5. **Cause** : aucune panne majeure rapportée ce jour-là.
+6. **Décision** : la mesure est **signalée, documentée et conservée**. Sa cause reste inconnue.
+
+Le seuil de détection n'est pas inventé : il vient des données. Les variations normales entre deux mesures de 15 minutes ne dépassent pas 784 MW, même pendant la montée rapide du matin. Le seuil est fixé à 2 000 MW.
+
+La règle ne compare que des mesures **réellement consécutives**. Sans cette précaution, la reprise après un trou de 36 heures aurait déclenché une fausse alerte :
+
+```python
+INTERVALLE_NORMAL = pd.Timedelta(minutes=15)
+
+def signaler_variations_brusques(df, seuil_mw=SEUIL_VARIATION_MW):
+    """Ajoute les colonnes variation_mw et anomalie, sans supprimer aucune ligne."""
+    df = df.copy()
+
+    consecutives = df["date"].diff() == INTERVALLE_NORMAL
+    df["variation_mw"] = df["demande_mw"].diff().where(consecutives)
+    df["anomalie"] = df["variation_mw"].abs() > seuil_mw
+    ...
 ```
 
-En résumé, chaque exécution passe par cinq phases :
+Le drapeau `anomalie` suit la donnée jusqu'au tableau final : une heure qui contient une mesure suspecte reste marquée après le passage à l'heure. Toute analyse future peut choisir de l'inclure ou de l'exclure.
 
+## Conception
+
+La conception est documentée par six diagrammes UML, réunis avec leurs explications dans **[docs/conception.md](docs/conception.md)**. Leurs sources Mermaid sont versionnées avec le code, dans [`docs/uml/`](docs/uml/).
+
+| Diagramme | Ce qu'il montre |
+|---|---|
+| [Architecture ETL](docs/conception.md#architecture-etl) | Le chemin des données, de l'extraction aux graphiques |
+| [Cas d'utilisation](docs/conception.md#1-cas-dutilisation) | Les acteurs (analyste, planificateur, trois sources) et ce qu'ils font avec le système |
+| [Composants](docs/conception.md#2-composants-et-packages) | Les modules regroupés en packages et leurs dépendances |
+| [Modules et fonctions](docs/conception.md#3-modules-et-fonctions) | Les fonctions publiques de chaque module et l'exception commune |
+| [Séquence](docs/conception.md#4-séquence-dune-exécution) | Le déroulement d'une exécution, panne comprise |
+| [Activité](docs/conception.md#5-activité--le-contrôle-de-qualité) | Les décisions du contrôle de qualité, mesure par mesure |
+| [Déploiement](docs/conception.md#6-déploiement) | Ce qui tourne sur le poste, sur Internet et, bientôt, sur AWS |
+
+## Décisions techniques
+
+| Choix | Pourquoi |
+|---|---|
+| **Une zone brute jamais modifiée** | La source ne garde que 48 heures. Les fichiers bruts permettent de bâtir l'historique, de rejouer la transformation après une correction, et servent de secours en cas de panne. |
+| **Des noms de fichiers `AAAAMMJJ_HHMM`** | L'ordre alphabétique devient l'ordre chronologique. Trouver le fichier le plus récent se fait avec un simple tri. |
+| **Une seule exception, `ErreurCollecte`** | Cinq façons d'échouer (délai, réseau, statut HTTP, JSON invalide, structure), une seule erreur à surveiller pour le pipeline. Les autres erreurs, celles du code, restent visibles. |
+| **Signaler au lieu de supprimer** | On ne sait pas si l'anomalie du 11 décembre est réelle. La supprimer serait une décision cachée ; la signaler laisse le choix à l'analyse. |
+| **Le tableau Wikipédia repéré par ses titres** | Les colonnes sont trouvées par leur nom, pas par leur position. Le scraper survit à l'ajout d'un tableau ou d'une colonne. |
+| **Fusion `inner` sur l'heure** | Seules les heures présentes des deux côtés sont gardées. Les prévisions météo et les heures sans demande sont écartées automatiquement. |
+| **Fuseau `America/Toronto` demandé à Open-Meteo** | Sans lui, les heures seraient en UTC, décalées de 5 heures, et la fusion serait fausse sans aucun message d'erreur. |
+| **CSV en `utf-8-sig`** | La marque d'ordre des octets fait qu'Excel affiche correctement les accents. |
+| **Un seul point d'entrée et un code de sortie** | `python -m src.pipeline` renvoie 0 ou 1 : le Planificateur de tâches, et plus tard une chaîne CI, savent si l'exécution a réussi. |
+| **Le Planificateur de tâches Windows plutôt qu'un service en ligne** | Les identifiants du Learner Lab AWS expirent après chaque session. La collecte reste locale et continue ; la publication vers le nuage se fera pendant les sessions. |
+
+## Éthique et sécurité
+
+- **Le `robots.txt` est vérifié par le code avant tout scraping.** S'il interdit l'accès, répond 403 ou ne répond pas, la collecte est abandonnée. La règle est dans le code, pas seulement dans le rapport.
+- **Le robot s'identifie** avec le nom du projet et un moyen de contact.
+- **Quatre collectes par jour au plus.** La fenêtre de 48 heures de la source laisse une large marge.
+- **Aucune donnée personnelle.**
+- **Aucun secret dans le dépôt.** Les identifiants AWS restent dans le fichier de configuration local d'AWS, en dehors du projet.
+- **Les licences sont respectées** : mention des sources, usage non commercial pour les données d'Hydro-Québec.
+
+## Qualité
+
+| | |
+|---|---|
+| **Tests unitaires** | 103 tests `pytest`, un fichier par module. Les réponses HTTP sont simulées avec `monkeypatch` : aucun test n'a besoin d'Internet. |
+| **Données réelles figées** | 6 tests sur une vraie réponse d'Hydro-Québec, versionnée dans `tests/donnees/` pour rester reproductible. |
+| **Intégration** | 3 tests sur les sources en direct, marqués `integration` et exclus par défaut. |
+| **Cas réels** | Chaque difficulté observée a son test : l'espace insécable de Wikipédia, la chute du 11 décembre, le trou de 36 heures, une source en panne avec et sans fichier de secours, un graphique qui plante. |
+| **Résilience** | Code de sortie 0 ou 1, journal à quatre niveaux, repli sur le dernier fichier brut quand une source ne répond pas. |
+
+```powershell
+pytest -q                                        # 109 tests, sans Internet
+pytest -q -m integration                         # 3 tests, sources en direct
 ```
-COLLECTE  →  STOCKAGE BRUT  →  TRANSFORMATION  →  CONTRÔLE  →  STOCKAGE FINAL
-```
 
----
-
-## 6. Installation
+## Démarrage rapide
 
 **Prérequis :** Python 3.12 ou plus récent, et Git.
 
-```cmd
+```powershell
 git clone https://github.com/ForceTranquille/observatoire-hydro-quebec.git
 cd observatoire-hydro-quebec
 
 python -m venv .venv
 .venv\Scripts\activate
-
-python -m pip install --upgrade pip
 pip install -r requirements.txt
-```
 
-Sous macOS ou Linux, l'activation se fait avec `source .venv/bin/activate`.
-
-| Librairie | Rôle dans le projet |
-|-----------|---------------------|
-| `requests` | Appels HTTP vers l'API et les pages web |
-| `beautifulsoup4` | Extraction des données HTML |
-| `pandas` | Construction et manipulation des DataFrames |
-| `pdfplumber` | Lecture de tableaux dans des documents PDF, au besoin |
-| `pytest` | Tests unitaires |
-
----
-
-## 7. Utilisation
-
-Une fois l'environnement activé, depuis la racine du projet :
-
-```cmd
 python -m src.pipeline
 ```
 
-Le pipeline :
+Le pipeline collecte les trois sources, contrôle la qualité, consolide, écrit le CSV dans `data/processed/`, redessine les graphiques et affiche un résumé :
 
-1. télécharge la demande d'électricité ;
-2. enregistre le fichier brut dans `data/raw/`, avec la date et l'heure de collecte dans le nom ;
-3. produit un fichier nettoyé dans `data/processed/`.
+![Exécution du pipeline dans PowerShell : collecte, contrôle de qualité, consolidation et profil horaire](docs/captures/pipeline-terminal.png)
 
-Exemples de noms de fichiers :
+| Tâche | Commande |
+|---|---|
+| Collecte automatique toutes les 6 heures | `schtasks /Create /TN "Observatoire HQ - Collecte" /TR "<chemin du projet>\collecter.bat" /SC HOURLY /MO 6 /F` |
+| Redessiner les graphiques sans recollecter | `python -m src.graphiques` |
+| Lire la fin du journal | `Get-Content logs\pipeline.log -Encoding UTF8 -Tail 20` |
 
-```
-data/raw/demande_20261211_0050.json
-data/processed/demande_20261211_0050.csv
-```
+## Livrable
 
-Les dossiers `data/raw/` et `data/processed/` sont créés automatiquement s'ils n'existent pas.
-
----
-
-## 8. Description des modules
-
-### `config.py`
-Regroupe au même endroit tout ce qui peut changer : les URL des sources, les chemins des dossiers et le délai d'attente des requêtes. Si Hydro-Québec déplace son fichier, une seule ligne est à modifier.
-
-### `collecte/api_demande.py`
-| Fonction | Rôle | Retour |
-|----------|------|--------|
-| `telecharger_demande(url, timeout)` | Envoie la requête HTTP, vérifie le code de statut et décode le JSON | `dict` |
-
-Cas gérés : délai dépassé, code HTTP différent de 200, contenu qui n'est pas du JSON valide.
-
-### `collecte/scraping.py`
-| Fonction | Rôle | Retour |
-|----------|------|--------|
-| `telecharger_page(url)` | Récupère le HTML de la page | `str` |
-| `extraire_donnees(html)` | Repère et extrait les éléments utiles avec BeautifulSoup | `list[dict]` |
-
-### `stockage.py`
-| Fonction | Rôle | Retour |
-|----------|------|--------|
-| `sauvegarder_json(donnees, dossier, prefixe)` | Écrit le brut avec un horodatage dans le nom | chemin du fichier |
-| `sauvegarder_csv(df, dossier, prefixe)` | Écrit le DataFrame final | chemin du fichier |
-
-### `transformation.py`
-| Fonction | Rôle | Retour |
-|----------|------|--------|
-| `extraire_mesures(donnees)` | Parcourt `details` et ne garde que les créneaux avec une valeur | `list[dict]` |
-| `vers_dataframe(mesures)` | Construit le DataFrame et type les colonnes | `DataFrame` |
-| `enrichir(df)` | Ajoute l'heure, le jour de la semaine et le type de jour | `DataFrame` |
-| `controler_qualite(df)` | Vérifie les doublons, les valeurs manquantes et les valeurs aberrantes | `DataFrame` |
-
-### `pipeline.py`
-Le chef d'orchestre. Il appelle les fonctions des autres modules dans l'ordre du workflow et affiche un résumé à la fin : nombre de mesures collectées, période couverte et fichiers produits.
-
----
-
-## 9. Dictionnaire de données
-
-Colonnes du fichier final dans `data/processed/` :
+Le livrable du pipeline est un tableau horaire consolidé. Un exemple réel est versionné dans [`docs/exemple/observatoire_exemple.csv`](docs/exemple/observatoire_exemple.csv) : 71 heures, du 10 au 14 décembre 2026.
 
 | Colonne | Type | Description | Exemple |
-|---------|------|-------------|---------|
-| `date` | datetime | Date et heure de la mesure, heure du Québec | `2026-12-10 07:15:00` |
-| `demande_mw` | entier | Demande totale d'électricité, en mégawatts | `28300` |
+|---|---|---|---|
+| `date` | date et heure | Début de l'heure, heure du Québec | `2026-12-10 07:00:00` |
+| `demande_mw` | entier | Moyenne des mesures de l'heure, en MW | `28247` |
+| `nb_mesures` | entier | Mesures de 15 minutes dans l'heure (4 si complète) | `4` |
+| `anomalie` | booléen | Au moins une mesure de l'heure a été signalée | `False` |
+| `temperature_c` | décimal | Température à Montréal, en °C | `-1.9` |
+| `taux_utilisation_pct` | décimal | Demande ÷ puissance installée, en % | `76.8` |
 | `heure` | entier | Heure de la journée, de 0 à 23 | `7` |
 | `jour_semaine` | texte | Nom du jour | `jeudi` |
 | `type_jour` | texte | `semaine` ou `fin de semaine` | `semaine` |
-| `date_collecte` | datetime | Moment où la donnée a été récupérée | `2026-12-11 00:50:00` |
 
-Les colonnes de la source 2 seront ajoutées à l'étape 8.
+## Limites connues
 
----
+- **Historique court.** La collecte a été interrompue du 11 décembre à 11 h 30 au 13 décembre à minuit ; ces données sont perdues. C'est ce qui a mené à l'automatisation.
+- **La détection repère les ruptures, pas les niveaux anormaux.** Après la chute du 11 décembre, les heures restées basses ne sont pas signalées.
+- **Puissance installée n'est pas puissance disponible.** La capacité ne tient compte ni des groupes en entretien, ni de l'éolien et des centrales privées.
+- **Alignement horaire.** La demande d'une heure est une moyenne sur 60 minutes ; la température est une valeur ponctuelle au début de l'heure.
+- **Une seule ville.** La température de Montréal représente tout le Québec.
 
-## 10. Qualité des données
+## Documentation détaillée
 
-| Problème observé | Traitement |
-|------------------|------------|
-| Créneaux futurs avec `valeurs` vide | Écartés lors de l'extraction |
-| Fenêtre de 48 h seulement | Collectes répétées, chaque fichier brut est conservé |
-| Mesures en double entre deux collectes | Suppression des doublons sur la colonne `date` |
-| Date sans fuseau horaire | Interprétée comme l'heure locale du Québec et documentée |
-| Valeur aberrante possible (0, négative) | Signalée par `controler_qualite` |
+- [Guide technique](docs/guide-technique.md) : format de chaque source, rôle de chaque module et de chaque fonction, contrôle de qualité, consolidation, résilience, graphiques, journal et tests.
+- [Conception](docs/conception.md) : l'architecture ETL et les six diagrammes UML, chacun avec son explication.
+- [Exemple de livrable](docs/exemple/observatoire_exemple.csv) : le tableau consolidé, tel que produit par le pipeline.
 
-Contrôle de cohérence : après le nettoyage, le nombre de lignes doit correspondre au champ `nbDateAvecData` du fichier source.
+## Feuille de route
 
----
+- [x] Trois sources : deux API et un scraping, avec `robots.txt`
+- [x] Zone brute, historique multi-fichiers, contrôle de qualité
+- [x] Consolidation horaire et taux d'utilisation
+- [x] Pipeline unique, résilient, journalisé, planifié
+- [x] Graphiques redessinés à chaque collecte
+- [x] 112 tests sur trois niveaux, conception UML
+- [ ] Conteneurisation avec Docker
+- [ ] Chaîne d'intégration continue avec GitHub Actions
+- [ ] Chargement dans AWS S3, catalogue Glue et requêtes Athena
+- [ ] Ingestion en continu avec Kafka et orchestration avec Airflow
+- [ ] Modèle de prévision de la demande
 
-## 11. Tests
+## Auteur
 
-Chaque fonction est accompagnée de tests unitaires. Les tests de collecte n'appellent pas le vrai site : ils utilisent de petits échantillons de JSON et de HTML, ce qui les rend rapides et reproductibles.
-
-```cmd
-pytest -v
-```
-
-Exemples de cas vérifiés :
-
-- un créneau avec `valeurs` vide est bien ignoré ;
-- le DataFrame contient les bonnes colonnes et les bons types ;
-- une réponse HTTP 404 déclenche une erreur claire ;
-- les fichiers sont créés au bon endroit, avec le bon nom.
-
----
-
-## 12. Éthique et conditions d'utilisation
-
-- Les données d'Hydro-Québec sont publiées sous licence **Creative Commons CC BY-NC 4.0** : utilisation permise avec mention de la source, sans usage commercial.
-- Les données sont brutes, fournies sans garantie de qualité, et peuvent changer sans préavis.
-- Avant tout scraping, le fichier `robots.txt` du site est consulté et respecté.
-- Les requêtes sont espacées pour ne pas surcharger les serveurs.
-- Aucune donnée personnelle n'est collectée.
-
-**Citation de la source :**
-Hydro-Québec, *Demande d'électricité au Québec*, données ouvertes, https://www.hydroquebec.com/documents-donnees/donnees-ouvertes/
-
----
-
-## 13. Avancement
-
-- [x] Étape 1 – Structure des dossiers
-- [x] Étape 2 – Environnement virtuel
-- [x] Étape 3 – Dépendances, `.gitignore` et dépôt Git
-- [x] Étape 4 – Analyse de la structure de la source
-- [ ] Étape 5 – Téléchargement du JSON (`api_demande.py`)
-- [ ] Étape 6 – Sauvegarde du brut (`stockage.py`)
-- [ ] Étape 7 – Transformation en DataFrame (`transformation.py`)
-- [ ] Étape 8 – Deuxième source par scraping (`scraping.py`)
-- [ ] Étape 9 – Fusion, contrôles de qualité et sauvegarde finale
-- [ ] Étape 10 – Pipeline complet (`pipeline.py`)
-- [ ] Tests unitaires pour chaque module
-
----
-
-## 14. Pistes d'évolution
-
-- Planifier la collecte automatique aux 15 minutes pour bâtir un historique de plusieurs mois.
-- Ajouter la météo, puisque la température explique une grande partie de la demande en hiver.
-- Diffuser les données en continu avec Kafka et les stocker dans le nuage (AWS S3).
-- Mettre en place une chaîne d'intégration continue qui lance les tests à chaque push.
-- Utiliser l'historique comme base d'un modèle de prévision de la demande.
-
----
-
-## 15. Auteur
-
-**Rabi**
-AEC Spécialiste en IA – Collège de Bois-de-Boulogne
-Cours 420-C71-BB – Collecte de données
+**Rabi Marhoum**, analyste-programmeur, données et IA, Sainte-Julienne (Québec)<br>
+Projet du cours 420-C71-BB – Collecte de données, AEC Spécialiste en IA, Collège de Bois-de-Boulogne<br>
+[GitHub](https://github.com/ForceTranquille) · [Portfolio](https://forcetranquille.github.io)

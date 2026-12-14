@@ -1,0 +1,31 @@
+flowchart TB
+    subgraph pipeline["«point d'entrée» pipeline"]
+        P["collecter()<br/>charger_historique_demande()<br/>executer() · main()"]
+    end
+    subgraph collecte["«package» collecte"]
+        AD["api_demande"]
+        AM["api_meteo"]
+        SC["scraping_centrales"]
+        RB["robots"]
+        ER["erreurs<br/>ErreurCollecte"]
+    end
+    subgraph traitement["«package» traitement"]
+        TR["transformation"]
+        QA["qualite"]
+        FU["fusion"]
+    end
+    subgraph soutien["«package» soutien"]
+        ST["stockage"]
+        JO["journal"]
+        AF["affichage"]
+        GR["graphiques"]
+        CF["config"]
+    end
+
+    P --> AD & AM & SC
+    P --> TR & QA & FU
+    P --> ST & JO & AF & GR
+    SC --> RB
+    AD & AM & SC --> ER
+    AD & AM & SC & RB & QA & JO & GR --> CF
+    P --> CF

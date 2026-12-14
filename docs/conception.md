@@ -1,0 +1,324 @@
+# Conception et diagrammes
+
+Tous les diagrammes du projet sont réunis ici : la vue d'ensemble de l'architecture ETL, puis six diagrammes UML qui décrivent le pipeline sous des angles complémentaires. GitHub dessine les diagrammes de cette page directement à partir de leur source. Les sources Mermaid (`.mmd`) et une image PNG de chacun sont rangées dans le dossier [`uml/`](uml/), pour les insérer dans un rapport ou une présentation.
+
+## Architecture ETL
+
+Le chemin des données, de la source au fichier final. Chaque module a une seule responsabilité : la collecte ne nettoie rien, la transformation ne télécharge rien, et le pipeline se contente d'enchaîner les étapes.
+
+```mermaid
+flowchart LR
+    subgraph E["Extraction"]
+        direction TB
+        HQ["Hydro-Québec<br/>API JSON"]
+        OM["Open-Meteo<br/>API JSON"]
+        RB{"robots.txt<br/>autorise ?"}
+        WP["Wikipédia<br/>scraping HTML"]
+        RB -- oui --> WP
+    end
+
+    RAW[("Zone brute<br/>data/raw<br/>JSON datés")]
+
+    subgraph T["Transformation"]
+        direction TB
+        TR["Typage<br/>DataFrame"]
+        QA["Qualité<br/>doublons · trous · variations"]
+        FU["Consolidation<br/>moyenne horaire · fusion · taux"]
+        TR --> QA --> FU
+    end
+
+    OUT[("Chargement<br/>data/processed<br/>CSV consolidé")]
+    GR[["Graphiques<br/>docs/captures"]]
+
+    HQ --> RAW
+    OM --> RAW
+    WP --> RAW
+    RAW --> TR
+    FU --> OUT
+    OUT --> GR
+```
+
+Image : [`uml/architecture.png`](uml/architecture.png)
+
+## 1. Cas d'utilisation
+
+Qui utilise le système et pour quoi faire. L'analyste lance le pipeline et lit ses résultats ; le Planificateur de tâches le lance toutes les 6 heures. La collecte **inclut** toujours la vérification du `robots.txt` pour la source scrapée, et le recours au fichier brut de secours **étend** la collecte seulement en cas de panne.
+
+```mermaid
+flowchart LR
+    Analyste(["👤 Analyste"])
+    Planif(["⏱ Planificateur de tâches"])
+    HQ[["Hydro-Québec<br/>API"]]
+    OM[["Open-Meteo<br/>API"]]
+    WP[["Wikipédia<br/>site web"]]
+
+    subgraph S["Observatoire Hydro-Québec"]
+        direction TB
+        UC1(("Lancer le pipeline"))
+        UC2(("Collecter les sources"))
+        UC3(("Vérifier le robots.txt"))
+        UC4(("Contrôler la qualité"))
+        UC5(("Consolider les données"))
+        UC6(("Consulter le résumé"))
+        UC7(("Lire le journal"))
+        UC8(("Utiliser le fichier<br/>brut de secours"))
+    end
+
+    Analyste --- UC1
+    Analyste --- UC6
+    Analyste --- UC7
+    Planif --- UC1
+    UC1 -. "include" .-> UC2
+    UC1 -. "include" .-> UC4
+    UC1 -. "include" .-> UC5
+    UC2 -. "include" .-> UC3
+    UC8 -. "extend" .-> UC2
+    UC2 --- HQ
+    UC2 --- OM
+    UC3 --- WP
+```
+
+Image : [`uml/cas-utilisation.png`](uml/cas-utilisation.png)
+
+## 2. Composants et packages
+
+Les modules regroupés par rôle. Le pipeline dépend de tous les autres, mais aucun module ne dépend du pipeline. Tous lisent leurs paramètres dans `config`, et les trois modules de collecte partagent la même exception.
+
+```mermaid
+flowchart TB
+    subgraph pipeline["«point d'entrée» pipeline"]
+        P["collecter()<br/>charger_historique_demande()<br/>executer() · main()"]
+    end
+    subgraph collecte["«package» collecte"]
+        AD["api_demande"]
+        AM["api_meteo"]
+        SC["scraping_centrales"]
+        RB["robots"]
+        ER["erreurs<br/>ErreurCollecte"]
+    end
+    subgraph traitement["«package» traitement"]
+        TR["transformation"]
+        QA["qualite"]
+        FU["fusion"]
+    end
+    subgraph soutien["«package» soutien"]
+        ST["stockage"]
+        JO["journal"]
+        AF["affichage"]
+        GR["graphiques"]
+        CF["config"]
+    end
+
+    P --> AD & AM & SC
+    P --> TR & QA & FU
+    P --> ST & JO & AF & GR
+    SC --> RB
+    AD & AM & SC --> ER
+    AD & AM & SC & RB & QA & JO & GR --> CF
+    P --> CF
+```
+
+Image : [`uml/composants.png`](uml/composants.png)
+
+## 3. Modules et fonctions
+
+Le projet est écrit en fonctions plutôt qu'en classes : chaque module est représenté ici comme une classe UML avec le stéréotype «module», et ses fonctions publiques comme des opérations. Seule `ErreurCollecte` est une vraie classe, qui hérite d'`Exception`.
+
+```mermaid
+classDiagram
+    direction TB
+    class Exception
+    class ErreurCollecte {
+        «exception»
+    }
+    Exception <|-- ErreurCollecte
+
+    class api_demande {
+        «module»
+        +telecharger_demande(url, timeout) dict
+    }
+    class api_meteo {
+        «module»
+        +telecharger_meteo(url, params, timeout) dict
+    }
+    class robots {
+        «module»
+        +url_robots(url) str
+        +analyser_robots(texte) RobotFileParser
+        +peut_collecter(url, agent) bool
+    }
+    class scraping_centrales {
+        «module»
+        +telecharger_page(url, agent, timeout) str
+        +nettoyer_nombre(texte) float
+        +trouver_tableau_centrales(soupe) Tag
+        +extraire_centrales(html) list
+    }
+    class transformation {
+        «module»
+        +extraire_mesures(donnees) list
+        +vers_dataframe(mesures) DataFrame
+        +enrichir(df) DataFrame
+        +meteo_vers_dataframe(donnees) DataFrame
+    }
+    class qualite {
+        «module»
+        +retirer_doublons(df) DataFrame
+        +signaler_trous(df) int
+        +signaler_variations_brusques(df, seuil_mw) DataFrame
+        +controler_qualite(df, seuil_mw) DataFrame
+    }
+    class fusion {
+        «module»
+        +demande_par_heure(df) DataFrame
+        +fusionner(demande_horaire, meteo) DataFrame
+        +ajouter_taux_utilisation(df, capacite_mw) DataFrame
+    }
+    class stockage {
+        «module»
+        +formater_date_fichier(moment) str
+        +sauvegarder_json(donnees, dossier, prefixe, moment) Path
+        +lire_json(chemin) dict
+        +sauvegarder_csv(df, dossier, prefixe, moment) Path
+        +dernier_fichier(dossier, prefixe) Path
+    }
+    class graphiques {
+        «module»
+        +tracer_profil_horaire(df, dossier) Path
+        +tracer_demande_temperature(df, dossier) Path
+        +tracer_chronologie(df, dossier) Path
+        +generer_graphiques(df, dossier) list
+    }
+    class pipeline {
+        «point d'entrée»
+        +collecter(nom, telecharger, prefixe, dossier) dict
+        +charger_historique_demande(dossier) DataFrame
+        +executer() tuple
+        +main() int
+    }
+
+    api_demande ..> ErreurCollecte : lève
+    api_meteo ..> ErreurCollecte : lève
+    scraping_centrales ..> ErreurCollecte : lève
+    scraping_centrales ..> robots : utilise
+    pipeline ..> api_demande
+    pipeline ..> api_meteo
+    pipeline ..> scraping_centrales
+    pipeline ..> transformation
+    pipeline ..> qualite
+    pipeline ..> fusion
+    pipeline ..> stockage
+    pipeline ..> graphiques
+    pipeline ..> ErreurCollecte : rattrape
+```
+
+Image : [`uml/classes.png`](uml/classes.png)
+
+## 4. Séquence d'une exécution
+
+Le déroulement de `python -m src.pipeline`, avec les deux chemins possibles pour chaque source : la collecte réussie, et la panne avec ou sans fichier de secours.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor A as Analyste ou Planificateur
+    participant P as pipeline
+    participant C as collecte
+    participant S as stockage
+    participant Q as qualite
+    participant F as fusion
+    participant G as graphiques
+
+    A->>P: python -m src.pipeline
+    loop Pour chaque source : demande, météo, centrales
+        P->>C: télécharger()
+        alt Collecte réussie
+            C-->>P: données
+            P->>S: sauvegarder_json()
+        else ErreurCollecte
+            C-->>P: erreur
+            P->>S: dernier_fichier()
+            alt Fichier de secours trouvé
+                S-->>P: dernier fichier brut
+                Note over P: WARNING dans le journal
+            else Aucun secours
+                P-->>A: CRITICAL · code de sortie 1
+            end
+        end
+    end
+    P->>S: lire tous les fichiers bruts de demande
+    P->>Q: controler_qualite(historique)
+    Q-->>P: doublons retirés, trous et anomalies signalés
+    P->>F: demande_par_heure() puis fusionner()
+    P->>F: ajouter_taux_utilisation(capacité)
+    F-->>P: tableau horaire consolidé
+    P->>S: sauvegarder_csv()
+    P->>G: generer_graphiques(tableau)
+    alt Graphiques réussis
+        G-->>P: 3 images PNG dans docs/captures
+    else Erreur de tracé
+        G-->>P: exception
+        Note over P: ERROR dans le journal, le CSV reste valide
+    end
+    P-->>A: résumé · code de sortie 0
+```
+
+Image : [`uml/sequence.png`](uml/sequence.png)
+
+## 5. Activité : le contrôle de qualité
+
+Les décisions prises pour chaque mesure de l'historique. Aucune branche ne supprime une mesure : elles l'annotent.
+
+```mermaid
+flowchart TD
+    D([Historique de la demande]) --> T[Trier par date]
+    T --> DD{Même date<br/>plusieurs fois ?}
+    DD -- oui --> K[Garder la valeur<br/>collectée en dernier]
+    DD -- non --> TR
+    K --> TR{Écart avec la mesure<br/>précédente &gt; 15 min ?}
+    TR -- oui --> W1[WARNING : trou<br/>variation non calculée]
+    TR -- non --> V[Calculer la variation]
+    V --> S{Variation &gt;<br/>2 000 MW ?}
+    S -- oui --> A[anomalie = vrai<br/>WARNING]
+    S -- non --> N[anomalie = faux]
+    W1 --> N
+    A --> F([Mesure conservée et annotée])
+    N --> F
+```
+
+Image : [`uml/activite-qualite.png`](uml/activite-qualite.png)
+
+## 6. Déploiement
+
+Où chaque pièce s'exécute. Aujourd'hui, tout tourne sur un poste Windows et appelle trois services en HTTPS. Le chargement vers AWS est prévu : il est tracé en pointillé.
+
+```mermaid
+flowchart LR
+    subgraph PC["«appareil» Poste Windows"]
+        direction TB
+        TS["«service» Planificateur de tâches<br/>toutes les 6 heures"]
+        BAT["collecter.bat"]
+        PY["«environnement» Python .venv<br/>src.pipeline"]
+        RAW[("data/raw<br/>JSON")]
+        PROC[("data/processed<br/>CSV")]
+        LOG[("logs/pipeline.log")]
+        CAP[("docs/captures<br/>PNG")]
+        TS --> BAT --> PY
+        PY --> RAW & PROC & LOG & CAP
+    end
+    subgraph Web["«nuage» Internet"]
+        HQ["hydroquebec.com<br/>HTTPS · JSON"]
+        OM["api.open-meteo.com<br/>HTTPS · JSON"]
+        WP["fr.wikipedia.org<br/>HTTPS · HTML"]
+    end
+    subgraph AWS["«nuage» AWS, prévu"]
+        S3I[("S3 input")]
+        GL["Glue · Athena"]
+        S3O[("S3 output")]
+        S3I --> GL --> S3O
+    end
+    PY -- HTTPS --> HQ & OM & WP
+    PROC -. boto3 .-> S3I
+```
+
+Image : [`uml/deploiement.png`](uml/deploiement.png)

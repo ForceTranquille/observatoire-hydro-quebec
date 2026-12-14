@@ -1,0 +1,29 @@
+flowchart LR
+    subgraph E["Extraction"]
+        direction TB
+        HQ["Hydro-Québec<br/>API JSON"]
+        OM["Open-Meteo<br/>API JSON"]
+        RB{"robots.txt<br/>autorise ?"}
+        WP["Wikipédia<br/>scraping HTML"]
+        RB -- oui --> WP
+    end
+
+    RAW[("Zone brute<br/>data/raw<br/>JSON datés")]
+
+    subgraph T["Transformation"]
+        direction TB
+        TR["Typage<br/>DataFrame"]
+        QA["Qualité<br/>doublons · trous · variations"]
+        FU["Consolidation<br/>moyenne horaire · fusion · taux"]
+        TR --> QA --> FU
+    end
+
+    OUT[("Chargement<br/>data/processed<br/>CSV consolidé")]
+    GR[["Graphiques<br/>docs/captures"]]
+
+    HQ --> RAW
+    OM --> RAW
+    WP --> RAW
+    RAW --> TR
+    FU --> OUT
+    OUT --> GR

@@ -50,5 +50,18 @@ def test_main_retourne_1_et_journalise_si_le_pipeline_echoue(monkeypatch, caplog
 def test_main_retourne_0_si_tout_va_bien(monkeypatch):
     monkeypatch.setattr(pipeline, "configurer_journal", lambda: None)
     monkeypatch.setattr(pipeline, "executer", lambda: (pd.DataFrame(), Path("observatoire_test.csv")))
+    monkeypatch.setattr(pipeline, "generer_graphiques", lambda df: [])
 
     assert main() == 0
+
+
+def test_main_reussit_meme_si_les_graphiques_echouent(monkeypatch, caplog):
+    def graphiques_en_panne(df):
+        raise ValueError("matplotlib en panne")
+
+    monkeypatch.setattr(pipeline, "configurer_journal", lambda: None)
+    monkeypatch.setattr(pipeline, "executer", lambda: (pd.DataFrame(), Path("observatoire_test.csv")))
+    monkeypatch.setattr(pipeline, "generer_graphiques", graphiques_en_panne)
+
+    assert main() == 0
+    assert "Graphiques non générés" in caplog.text

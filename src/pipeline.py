@@ -10,6 +10,7 @@ from src.collecte.erreurs import ErreurCollecte
 from src.collecte.scraping_centrales import extraire_centrales, telecharger_page
 from src.config import DOSSIER_PROCESSED, DOSSIER_RAW
 from src.fusion import ajouter_taux_utilisation, demande_par_heure, fusionner
+from src.graphiques import generer_graphiques
 from src.journal import configurer_journal
 from src.qualite import controler_qualite
 from src.stockage import dernier_fichier, lire_json, sauvegarder_csv, sauvegarder_json
@@ -70,6 +71,12 @@ def main():
     except ErreurCollecte as erreur:
         log.critical("Pipeline arrêté : %s", erreur)
         return 1
+
+    # Les graphiques sont un bonus : s'ils échouent, le CSV est déjà sauvegardé et la collecte reste réussie
+    try:
+        generer_graphiques(final)
+    except Exception:
+        log.exception("Graphiques non générés")
 
     afficher_resume(final, chemin.name)
     return 0
