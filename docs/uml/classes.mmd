@@ -62,9 +62,32 @@ classDiagram
         +tracer_chronologie(df, dossier) Path
         +generer_graphiques(df, dossier) list
     }
+    class Centrale {
+        «NamedTuple»
+        +nom str
+        +puissance_mw float
+        +type str
+        +mise_en_service str
+        +region str
+        +vers_dict() dict
+        +depuis_dict(donnees)$ Centrale
+    }
+    class NamedTuple
+    NamedTuple <|-- Centrale
+    class persistance {
+        «module»
+        +vers_enregistrements(df) list
+        +connecter_sql(chemin) Connection
+        +enregistrer_sql(df, centrales, chemin) int
+        +lire_sql(requete, chemin, parametres) DataFrame
+        +connecter_mongodb(uri, base) Database
+        +enregistrer_nosql(df, centrales, base) int
+        +persister(df, centrales, chemin_sql, base_nosql)
+    }
     class pipeline {
         «point d'entrée»
         +collecter(nom, telecharger, prefixe, dossier) dict
+        +telecharger_centrales() list
         +charger_historique_demande(dossier) DataFrame
         +executer() tuple
         +main() int
@@ -82,4 +105,7 @@ classDiagram
     pipeline ..> fusion
     pipeline ..> stockage
     pipeline ..> graphiques
+    pipeline ..> persistance
+    scraping_centrales ..> Centrale : crée
+    persistance ..> Centrale : enregistre
     pipeline ..> ErreurCollecte : rattrape

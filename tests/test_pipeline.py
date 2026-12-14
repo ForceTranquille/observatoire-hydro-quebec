@@ -6,6 +6,7 @@ import pytest
 
 from src import pipeline
 from src.collecte.erreurs import ErreurCollecte
+from src.modele import Centrale
 from src.pipeline import collecter, main
 from src.stockage import sauvegarder_json
 
@@ -65,3 +66,14 @@ def test_main_reussit_meme_si_les_graphiques_echouent(monkeypatch, caplog):
 
     assert main() == 0
     assert "Graphiques non générés" in caplog.text
+
+
+# --- telecharger_centrales ---
+
+def test_telecharger_centrales_serialise_les_objets_en_dictionnaires(monkeypatch):
+    monkeypatch.setattr(pipeline, "telecharger_page", lambda: "<html>")
+    monkeypatch.setattr(pipeline, "extraire_centrales", lambda html: [Centrale(nom="Beauharnois", puissance_mw=1903.0)])
+
+    assert pipeline.telecharger_centrales() == [
+        {"nom": "Beauharnois", "puissance_mw": 1903.0, "type": "", "mise_en_service": "", "region": ""}
+    ]

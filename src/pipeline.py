@@ -12,6 +12,8 @@ from src.config import DOSSIER_PROCESSED, DOSSIER_RAW
 from src.fusion import ajouter_taux_utilisation, demande_par_heure, fusionner
 from src.graphiques import generer_graphiques
 from src.journal import configurer_journal
+from src.modele import Centrale, capacite_totale
+from src.persistance import persister
 from src.qualite import controler_qualite
 from src.stockage import dernier_fichier, lire_json, sauvegarder_csv, sauvegarder_json
 from src.transformation import enrichir, extraire_mesures, meteo_vers_dataframe, vers_dataframe
@@ -34,6 +36,11 @@ def collecter(nom, telecharger, prefixe, dossier=DOSSIER_RAW):
         return lire_json(secours)
 
 
+def telecharger_centrales():
+    """Scrape les centrales et les sérialise en dictionnaires, le format de la zone brute JSON."""
+    return [centrale.vers_dict() for centrale in extraire_centrales(telecharger_page())]
+
+
 def charger_historique_demande(dossier=DOSSIER_RAW):
     """Combine tous les fichiers bruts de demande en un seul DataFrame."""
     fichiers = sorted(dossier.glob("demande_*.json"))
@@ -47,16 +54,20 @@ def executer():
     # 1. Collecte des trois sources, avec sauvegarde du brut
     collecter("Demande", telecharger_demande, "demande")
     meteo_brute = collecter("Météo", telecharger_meteo, "meteo")
-    centrales = collecter("Centrales", lambda: extraire_centrales(telecharger_page()), "centrales")
+    brutes = collecter("Centrales", telecharger_centrales, "centrales")
+    centrales = [Centrale.depuis_dict(d) for d in brutes]
 
     # 2. Qualité et transformation
     demande = controler_qualite(charger_historique_demande())
     meteo = meteo_vers_dataframe(meteo_brute)
-    capacite = sum(c["puissance_mw"] for c in centrales)
+    capacite = capacite_totale(centrales)
 
     # 3. Fusion, enrichissement et sauvegarde
     final = enrichir(ajouter_taux_utilisation(fusionner(demande_par_heure(demande), meteo), capacite))
     chemin = sauvegarder_csv(final, DOSSIER_PROCESSED, "observatoire")
+
+    # 4. Persistance dans une base SQL (SQLite) et une base NoSQL (MongoDB)
+    persister(final, centrales)
 
     log.info("===== Pipeline terminé : %d heures dans %s =====", len(final), chemin.name)
     return final, chemin

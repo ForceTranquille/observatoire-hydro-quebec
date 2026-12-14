@@ -9,20 +9,21 @@ Le pipeline suit le découpage ETL :
 ```
 EXTRACTION            ZONE BRUTE           TRANSFORMATION                         CHARGEMENT
 ─────────────         ──────────           ──────────────────────────────────    ──────────
-API demande    ─┐
-API météo      ─┼──►  data/raw/*.json  ──► typage ─► qualité ─► consolidation ──► data/processed/*.csv
-Scraping       ─┘
+API demande    ─┐                                                                  ┌─► data/processed/*.csv
+API météo      ─┼──►  data/raw/*.json  ──► typage ─► qualité ─► consolidation ──┼─► SQL : data/observatoire.db
+Scraping       ─┘                                                                  └─► NoSQL : MongoDB
 centrales
 ```
 
-Chaque exécution de `python -m src.pipeline` :
+Chaque exécution de `python mod_main.py` (ou `python -m src.pipeline`) :
 
 1. collecte les trois sources et sauvegarde chacune dans la zone brute ;
 2. combine **tous** les fichiers bruts de demande pour former l'historique ;
 3. contrôle la qualité de l'historique ;
 4. passe la demande à l'heure, la fusionne avec la température et calcule le taux d'utilisation ;
-5. écrit le CSV consolidé et affiche le résumé ;
-6. retourne le code de sortie 0, ou 1 en cas d'échec.
+5. écrit le CSV consolidé, puis l'enregistre dans une base SQL et une base NoSQL ;
+6. redessine les graphiques et affiche le résumé ;
+7. retourne le code de sortie 0, ou 1 en cas d'échec.
 
 ## 2. Configuration
 
@@ -38,6 +39,10 @@ Tout ce qui peut changer est regroupé dans `src/config.py`. Aucune autre partie
 | `RACINE` | Calculée depuis l'emplacement de `config.py` | Chemins valides sur n'importe quel ordinateur |
 | `DOSSIER_RAW`, `DOSSIER_PROCESSED`, `DOSSIER_LOGS` | `data/raw`, `data/processed`, `logs` | Emplacements des fichiers |
 | `SEUIL_VARIATION_MW` | 2 000 | Seuil des variations brusques |
+| `DOSSIER_CAPTURES` | `docs/captures` | Graphiques du README |
+| `FICHIER_SQLITE` | `data/observatoire.db` | Base SQL |
+| `MONGODB_URI` | Lu dans la variable d'environnement du même nom | Adresse de MongoDB ; absente, l'écriture NoSQL est sautée |
+| `MONGODB_BASE` | `observatoire_hydro_quebec` | Nom de la base MongoDB |
 
 ## 3. Extraction
 
@@ -128,9 +133,24 @@ Politique de prudence :
 | `telecharger_page(url, agent, timeout)` | Vérifie le `robots.txt`, puis télécharge le HTML |
 | `nettoyer_nombre(texte)` | Retire les notes, les espaces et convertit la virgule ; retourne `None` si ce n'est pas un nombre |
 | `trouver_tableau_centrales(soupe)` | Choisit le tableau qui contient les colonnes `Centrale hydroélectrique` et `Puissance (MW)` |
+| `pause_aleatoire(pauses)` | Attend 13, 15 ou 18 secondes, au hasard, entre le `robots.txt` et la page |
 | `extraire_centrales(html)` | Retire les notes, repère les colonnes par leur titre et extrait 5 champs par centrale |
 
-Champs extraits : `nom`, `type`, `puissance_mw`, `mise_en_service`, `region`. Les lignes incomplètes et les puissances illisibles sont ignorées et comptées dans le journal.
+Chaque ligne devient un objet `Centrale`. Les lignes incomplètes et les puissances illisibles sont ignorées et comptées dans le journal.
+
+### 3.4 Le modèle objet — `modele.py`
+
+`Centrale` est une classe `NamedTuple` : des attributs nommés et typés, et un objet immuable une fois créé.
+
+| Élément | Rôle |
+|---|---|
+| `nom`, `puissance_mw` | Attributs obligatoires |
+| `type`, `mise_en_service`, `region` | Attributs facultatifs, vides par défaut |
+| `vers_dict()` | Sérialise l'objet en dictionnaire, pour l'écrire en JSON |
+| `Centrale.depuis_dict(donnees)` | Désérialise un dictionnaire lu dans un fichier JSON |
+| `capacite_totale(centrales)` | Additionne les puissances d'une liste de centrales |
+
+Le pipeline fait l'aller-retour complet : `telecharger_centrales()` sérialise les objets pour la zone brute, puis `executer()` les désérialise avant de calculer la capacité. Le fichier de secours, en cas de panne de Wikipédia, est donc relu exactement comme une collecte fraîche.
 
 ## 4. Zone brute et chargement
 
@@ -208,6 +228,7 @@ La capacité est la somme des puissances extraites de Wikipédia : 36 778 MW pou
 | Fonction | Rôle |
 |---|---|
 | `collecter(nom, telecharger, prefixe, dossier)` | Télécharge et sauvegarde le brut ; en cas d'`ErreurCollecte`, utilise le dernier fichier brut de la source |
+| `telecharger_centrales()` | Scrape les centrales et sérialise les objets `Centrale` en dictionnaires |
 | `charger_historique_demande(dossier)` | Combine tous les fichiers bruts de demande |
 | `executer()` | Enchaîne toutes les étapes, retourne le tableau final et le chemin du CSV |
 | `main()` | Configure le journal, lance `executer()`, retourne 0 ou 1 |
@@ -228,7 +249,52 @@ Télécharger ─► réussi ? ─ oui ─► sauvegarder le brut ─► utilise
 
 Seule `ErreurCollecte` est rattrapée. Une erreur de programmation n'est pas masquée par le filet de sécurité.
 
-## 9. Graphiques
+## 9. Persistance SQL et NoSQL
+
+`src/persistance.py`
+
+Après le CSV, le tableau horaire et les centrales sont enregistrés dans deux bases, pour montrer les deux grandes familles :
+
+| | SQL (relationnel) | NoSQL (document) |
+|---|---|---|
+| Moteur | SQLite, un simple fichier, inclus dans Python | MongoDB, un serveur, lancé dans Docker |
+| Forme | Tables `demande_horaire` et `centrales`, colonnes typées | Collections `demande_horaire` et `centrales`, documents JSON |
+| Clé | `date` en clé primaire | `_id` = la date |
+| Règles | Contraintes `CHECK` : demande positive, heure de 0 à 23, 1 à 4 mesures | Aucun schéma imposé : la validation reste dans le code |
+| Mise à jour | `INSERT … ON CONFLICT (date) DO UPDATE` | `replace_one(…, upsert=True)` |
+
+Les deux écritures sont **idempotentes** : relancer le pipeline met les heures à jour au lieu de les dupliquer. Les centrales, un instantané de la page, sont remplacées en entier à chaque exécution.
+
+| Fonction | Rôle |
+|---|---|
+| `vers_enregistrements(df)` | Convertit le DataFrame en dictionnaires aux types Python simples (date en texte, `None` pour une température manquante) |
+| `connecter_sql(chemin)` | Ouvre la base SQLite et crée les tables au besoin |
+| `enregistrer_sql(df, centrales, chemin)` | Écrit tout dans **une seule transaction** : si une ligne viole une contrainte, rien n'est écrit |
+| `lire_sql(requete, chemin, parametres)` | Exécute un `SELECT` paramétré et retourne un DataFrame |
+| `connecter_mongodb(uri, base)` | Retourne la base MongoDB, ou `None` si `MONGODB_URI` n'est pas défini |
+| `enregistrer_nosql(df, centrales, base)` | Un document par heure, remplacé s'il existe déjà |
+| `persister(df, centrales, …)` | Écrit dans les deux bases ; une panne de l'une est journalisée en `ERROR` sans arrêter le pipeline ni empêcher l'autre |
+
+Lancer MongoDB dans Docker, puis indiquer son adresse au pipeline :
+
+```powershell
+docker run -d --name mongo-observatoire -p 27017:27017 mongo:7
+$env:MONGODB_URI = "mongodb://localhost:27017"
+python mod_main.py
+```
+
+Exemple de requête SQL sur les données réelles, celle de `python -m src.persistance` :
+
+```sql
+SELECT jour_semaine, ROUND(AVG(demande_mw)) AS demande_moyenne, MAX(demande_mw) AS pointe
+FROM demande_horaire
+GROUP BY jour_semaine
+ORDER BY pointe DESC;
+```
+
+Les tests utilisent une vraie base SQLite dans un dossier temporaire, et `mongomock`, une imitation de MongoDB en mémoire : ils tournent sans serveur.
+
+## 10. Graphiques
 
 `src/graphiques.py`
 
@@ -257,7 +323,7 @@ git commit -m "Graphiques à jour"
 git push
 ```
 
-## 10. Journalisation
+## 11. Journalisation
 
 `src/journal.py` configure le logger racine une seule fois, au point d'entrée : un fichier `logs/pipeline.log` en UTF-8 et la console, avec le format :
 
@@ -269,44 +335,47 @@ git push
 |---|---|
 | `INFO` | Déroulement normal : téléchargements, fichiers, décomptes |
 | `WARNING` | Situation inhabituelle mais gérée : trou, variation brusque, source de secours, `robots.txt` refusé |
-| `ERROR` | Échec d'une collecte, graphique impossible à tracer |
+| `ERROR` | Échec d'une collecte, graphique impossible à tracer, base de données injoignable |
 | `CRITICAL` | Arrêt du pipeline |
 
 Les créneaux vides d'Hydro-Québec sont un comportement normal de la source : ils sont journalisés en `INFO`, pour que les vrais avertissements ne se perdent pas.
 
-## 11. Tests
+## 12. Tests
 
 | Fichier | Tests | Ce qui est vérifié |
 |---|---|---|
 | `test_api_demande.py` | 8 | Succès, statut HTTP, JSON invalide, structure, délai, réseau, journal |
 | `test_api_meteo.py` | 8 | Mêmes cas, paramètres envoyés, listes de longueurs différentes |
 | `test_robots.py` | 7 | Règles `Allow` / `Disallow`, 404, 403, site injoignable |
-| `test_scraping_centrales.py` | 14 | Nettoyage des nombres (6 cas paramétrés), choix du tableau, notes, ligne incomplète, refus du `robots.txt` |
+| `test_scraping_centrales.py` | 17 | Nettoyage des nombres (6 cas paramétrés), choix du tableau, notes, ligne incomplète, refus du `robots.txt`, pause aléatoire et son ordre |
 | `test_stockage.py` | 10 | Noms datés, création des dossiers, aller-retour JSON et CSV, accents, dernier fichier |
 | `test_transformation.py` | 12 | Créneaux vides, types, tri, enrichissement, météo |
 | `test_qualite.py` | 11 | Doublons, chute du 11 décembre, trou de 36 heures, tri préalable |
 | `test_fusion.py` | 6 | Moyenne horaire, heures incomplètes, propagation de l'anomalie, jointure |
-| `test_pipeline.py` | 6 | Fichier de secours, absence de secours, codes de sortie, graphiques en panne |
+| `test_modele.py` | 5 | Valeurs par défaut, aller-retour JSON, capacité totale |
+| `test_persistance.py` | 12 | Création des tables, mise à jour sans doublon en SQL et en NoSQL, contraintes, transaction annulée, panne d'une base |
+| `test_pipeline.py` | 7 | Fichier de secours, absence de secours, codes de sortie, graphiques en panne, sérialisation des centrales |
 | `test_graphiques.py` | 12 | Jours complets, heures de nuit, pente connue, trous, trois images créées, cas sans données |
 | `test_affichage.py` | 7 | Format des MW, barres, pointes, DataFrame vide |
 | `test_journal.py` | 2 | Fichier, niveau et message |
 | `test_donnees_reelles.py` | 6 | Vrai fichier figé : conformité, pas de trou, plage réaliste |
 | `test_integration.py` | 3 | Sources en direct, exclus par défaut |
-| **Total** | **112** | |
+| **Total** | **133** | |
 
 Les échantillons des tests unitaires reprennent des valeurs réelles, modifiées pour couvrir les cas limites. Le fichier `tests/donnees/demande_reelle.json` est une vraie réponse d'Hydro-Québec, figée pour que les tests restent reproductibles.
 
-## 12. Exploitation
+## 13. Exploitation
 
 | Tâche | Commande |
 |---|---|
-| Lancer le pipeline | `python -m src.pipeline` |
+| Lancer le pipeline | `python mod_main.py` |
+| Interroger la base SQL | `python -m src.persistance` |
 | Redessiner les graphiques seulement | `python -m src.graphiques` |
 | Code de sortie | `$LASTEXITCODE` |
 | Tous les tests sans Internet | `pytest -v` |
 | Tests d'intégration | `pytest -v -m integration` |
 | Fin du journal | `Get-Content logs\pipeline.log -Encoding UTF8 -Tail 20` |
-| Planifier toutes les 6 heures | `schtasks /Create /TN "Observatoire HQ - Collecte" /TR "<chemin>\collecter.bat" /SC HOURLY /MO 6 /F` |
+| Planifier toutes les 6 heures (`<projet>` = chemin complet du dossier) | `schtasks /Create /TN "Observatoire HQ - Collecte" /TR "<projet>\.venv\Scripts\python.exe <projet>\mod_main.py" /SC HOURLY /MO 6 /F` |
 | Supprimer la tâche | `schtasks /Delete /TN "Observatoire HQ - Collecte" /F` |
 
 Les modules gardent un bloc de test manuel, pratique pour le débogage : `python -m src.collecte.api_demande`, `python -m src.collecte.scraping_centrales`, `python -m src.qualite`.

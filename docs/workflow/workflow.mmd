@@ -1,0 +1,33 @@
+flowchart TD
+    A([Début : comprendre la demande<br/>d'électricité au Québec]) --> B[Définir les besoins en données<br/>besoins-donnees.md]
+    B --> C[[Collecte des trois sources]]
+
+    subgraph COL["Sous-processus : collecte d'une source"]
+        direction TB
+        C1{Scraping ?}
+        C2{robots.txt<br/>autorise ?}
+        C3[Pause aléatoire<br/>13, 15 ou 18 s]
+        C4[Requête HTTP<br/>User-Agent identifié]
+        C5{Réponse<br/>valide ?}
+        C6[(Zone brute<br/>data/raw · JSON daté)]
+        C7{Fichier brut<br/>de secours ?}
+        C1 -- oui --> C2
+        C2 -- oui --> C3 --> C4
+        C1 -- non --> C4
+        C4 --> C5
+        C5 -- oui --> C6
+        C5 -- non --> C7
+        C2 -- non --> C7
+        C7 -- oui --> C6
+    end
+
+    C --> C1
+    C7 -- non --> X([Fin : arrêt, code de sortie 1])
+    C6 --> D[Typage en DataFrame]
+    D --> E[Contrôle de qualité<br/>doublons · trous · variations]
+    E --> F[Consolidation<br/>moyenne horaire · fusion · taux]
+    F --> G[(CSV consolidé<br/>data/processed)]
+    G --> H[(Base SQL)]
+    G --> I[(Base NoSQL<br/>MongoDB)]
+    G --> J[Graphiques]
+    J --> Z([Fin : code de sortie 0])

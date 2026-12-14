@@ -1,6 +1,6 @@
 flowchart TB
     subgraph pipeline["«point d'entrée» pipeline"]
-        P["collecter()<br/>charger_historique_demande()<br/>executer() · main()"]
+        P["collecter() · telecharger_centrales()<br/>charger_historique_demande()<br/>executer() · main()"]
     end
     subgraph collecte["«package» collecte"]
         AD["api_demande"]
@@ -19,13 +19,17 @@ flowchart TB
         JO["journal"]
         AF["affichage"]
         GR["graphiques"]
+        MO["modele<br/>Centrale"]
+        PE["persistance<br/>SQL · NoSQL"]
         CF["config"]
     end
 
     P --> AD & AM & SC
     P --> TR & QA & FU
-    P --> ST & JO & AF & GR
+    P --> ST & JO & AF & GR & MO & PE
+    SC --> MO
+    PE --> MO
     SC --> RB
     AD & AM & SC --> ER
-    AD & AM & SC & RB & QA & JO & GR --> CF
+    AD & AM & SC & RB & QA & JO & GR & PE --> CF
     P --> CF

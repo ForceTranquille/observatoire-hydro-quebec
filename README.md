@@ -9,8 +9,10 @@ La demande d'Hydro-Québec aux 15 minutes, la température heure par heure et la
 [![Python 3.12+](https://img.shields.io/badge/Python-3.12%2B-3776AB?logo=python&logoColor=white)](https://www.python.org)
 [![pandas 3](https://img.shields.io/badge/pandas-3-150458?logo=pandas&logoColor=white)](https://pandas.pydata.org)
 [![Beautiful Soup](https://img.shields.io/badge/scraping-Beautiful_Soup-4B8BBE)](https://www.crummy.com/software/BeautifulSoup/)
-[![Tests](https://img.shields.io/badge/tests-112-2EA44F?logo=pytest&logoColor=white)](#qualité)
+[![Tests](https://img.shields.io/badge/tests-133-2EA44F?logo=pytest&logoColor=white)](#qualité)
 [![Sources](https://img.shields.io/badge/sources-3_ouvertes-0B3D6B)](#les-trois-sources)
+[![SQL](https://img.shields.io/badge/SQL-SQLite-003B57?logo=sqlite&logoColor=white)](docs/guide-technique.md#9-persistance-sql-et-nosql)
+[![NoSQL](https://img.shields.io/badge/NoSQL-MongoDB-47A248?logo=mongodb&logoColor=white)](docs/guide-technique.md#9-persistance-sql-et-nosql)
 [![UML](https://img.shields.io/badge/conception-6_diagrammes_UML-6A4CE2)](docs/conception.md)
 
 ![Profil horaire de la demande d'électricité au Québec, une courbe par jour complet : deux pointes par jour](docs/captures/profil-horaire.png)
@@ -22,6 +24,7 @@ La demande d'Hydro-Québec aux 15 minutes, la température heure par heure et la
 ## Sommaire
 
 - [Pourquoi ce projet](#pourquoi-ce-projet)
+- [Démarche](#démarche)
 - [Fonctionnalités](#fonctionnalités)
 - [Premiers résultats](#premiers-résultats)
 - [Les trois sources](#les-trois-sources)
@@ -50,6 +53,18 @@ Pour y répondre, il faut trois sources qui n'ont ni la même fréquence, ni le 
 
 Projet réalisé dans le cadre du cours **420-C71-BB – Collecte de données**, au Collège de Bois-de-Boulogne.
 
+## Démarche
+
+Le processus a été décrit avant d'écrire le code, comme le demande l'énoncé :
+
+| Étape | Document |
+|---|---|
+| Fixer le domaine, la question et les données nécessaires | [Besoins en données](docs/besoins-donnees.md) |
+| Décrire le processus avec une notation et un workflow | [Workflow](docs/workflow.md) |
+| Fixer les règles de collecte avant la première requête | [Éthique et conformité](docs/ethique-collecte.md) |
+| Comparer le code Python à un agent IA | [Approche 2](docs/approche2-agent-ia.md) |
+| Vérifier chaque exigence de l'énoncé | [Conformité à l'énoncé](docs/conformite-enonce.md) |
+
 ## Fonctionnalités
 
 | Étape | Ce qu'elle fait |
@@ -61,6 +76,7 @@ Projet réalisé dans le cadre du cours **420-C71-BB – Collecte de données**,
 | **Contrôle de qualité** | Retire les doublons, signale les trous dans la série et les variations brusques, sans supprimer aucune mesure. |
 | **Consolidation** | Passe la demande à l'heure, la fusionne avec la température, calcule le taux d'utilisation de la capacité et ajoute l'heure, le jour et le type de jour. |
 | **Chargement** | Écrit le tableau consolidé en CSV, lisible dans Excel avec les accents. |
+| **Persistance SQL et NoSQL** | Enregistre le tableau et les centrales dans SQLite (tables typées, contraintes) et dans MongoDB (documents JSON), sans jamais dupliquer une heure. |
 | **Graphiques** | Redessine les trois graphiques du README à partir du dernier tableau. Une erreur de tracé ne fait jamais échouer la collecte. |
 | **Résilience** | Si une source ne répond pas, le pipeline se rabat sur son dernier fichier brut et continue. |
 | **Automatisation** | Une seule commande, un code de sortie, un journal, et une exécution planifiée toutes les 6 heures. |
@@ -84,11 +100,11 @@ La réponse à la question de recherche est donc double : **les habitudes de vie
 
 ## Les trois sources
 
-| # | Source | Méthode | Fréquence | Ce qu'elle apporte | Licence |
-|---|---|---|---|---|---|
-| 1 | [Demande d'électricité au Québec](https://www.hydroquebec.com/documents-donnees/donnees-ouvertes/), Hydro-Québec | API JSON | 15 minutes | Demande totale en MW, sur 48 heures | CC BY-NC 4.0 |
-| 2 | [Centrales hydroélectriques au Québec](https://fr.wikipedia.org/wiki/Liste_des_centrales_hydro%C3%A9lectriques_au_Qu%C3%A9bec), Wikipédia | Scraping HTML | Fixe | Puissance installée de 63 centrales | CC BY-SA 4.0 |
-| 3 | [Open-Meteo](https://open-meteo.com/) | API JSON | 1 heure | Température à Montréal | CC BY 4.0 |
+| # | Source | Méthode | Format et type de données | Fréquence | Ce qu'elle apporte | Licence |
+|---|---|---|---|---|---|---|
+| 1 | [Demande d'électricité au Québec](https://www.hydroquebec.com/documents-donnees/donnees-ouvertes/), Hydro-Québec | API REST | JSON, semi-structuré | 15 minutes | Demande totale en MW, sur 48 heures | CC BY-NC 4.0 |
+| 2 | [Centrales hydroélectriques au Québec](https://fr.wikipedia.org/wiki/Liste_des_centrales_hydro%C3%A9lectriques_au_Qu%C3%A9bec), Wikipédia | Scraping | HTML, semi-structuré | Fixe | Puissance installée de 63 centrales | CC BY-SA 4.0 |
+| 3 | [Open-Meteo](https://open-meteo.com/) | API REST | JSON, semi-structuré | 1 heure | Température à Montréal | CC BY 4.0 |
 
 Chaque source a demandé son propre travail d'observation avant d'écrire une ligne de code :
 
@@ -107,7 +123,9 @@ Un découpage ETL strict : chaque module a une seule responsabilité. La collect
 | **Extraction** | `collecte/api_demande.py`, `api_meteo.py`, `robots.py`, `scraping_centrales.py`, `erreurs.py` | Deux API JSON et un scraper. Toutes les pannes deviennent une seule `ErreurCollecte`. |
 | **Transformation** | `transformation.py`, `qualite.py`, `fusion.py` | JSON vers DataFrame typé, contrôle de qualité, passage à l'heure et fusion. |
 | **Chargement** | `stockage.py` | Zone brute JSON datée, tableau final en CSV. |
-| **Orchestration** | `pipeline.py`, `journal.py`, `config.py`, `affichage.py`, `graphiques.py` | Point d'entrée unique, journal, paramètres, résumé et graphiques. |
+| **Persistance** | `persistance.py` | SQLite et MongoDB, écritures idempotentes. |
+| **Modèle** | `modele.py` | La classe `Centrale`, un `NamedTuple` sérialisé en JSON et désérialisé à la lecture. |
+| **Orchestration** | `mod_main.py`, `pipeline.py`, `journal.py`, `config.py`, `affichage.py`, `graphiques.py` | Point d'entrée unique, journal, paramètres, résumé et graphiques. |
 
 ```
 observatoire-hydro-quebec/
@@ -117,12 +135,14 @@ observatoire-hydro-quebec/
 │   ├── qualite.py           Doublons, trous, variations brusques
 │   ├── fusion.py            Passage à l'heure, fusion, taux d'utilisation
 │   ├── stockage.py          Zone brute JSON, CSV, dernier fichier
+│   ├── modele.py            Classe Centrale (NamedTuple), sérialisation
+│   ├── persistance.py       Base SQL (SQLite) et base NoSQL (MongoDB)
 │   ├── graphiques.py        Graphiques redessinés à chaque collecte
 │   ├── pipeline.py          Point d'entrée unique
 │   └── config.py            URL, paramètres, chemins, seuil
 ├── tests/                   Un fichier de tests par module, et un vrai fichier figé
-├── docs/                    Guide technique, conception UML, captures, exemple de livrable
-└── collecter.bat            Lancement par le Planificateur de tâches Windows
+├── docs/                    Guide technique, conception UML, lien avec le cours, captures, exemple
+└── mod_main.py              Point d'entrée unique, aussi lancé par le Planificateur de tâches
 ```
 
 ## Le cœur : un contrôle de qualité qui signale sans cacher
@@ -185,15 +205,21 @@ La conception est documentée par six diagrammes UML, réunis avec leurs explica
 | **Fusion `inner` sur l'heure** | Seules les heures présentes des deux côtés sont gardées. Les prévisions météo et les heures sans demande sont écartées automatiquement. |
 | **Fuseau `America/Toronto` demandé à Open-Meteo** | Sans lui, les heures seraient en UTC, décalées de 5 heures, et la fusion serait fausse sans aucun message d'erreur. |
 | **CSV en `utf-8-sig`** | La marque d'ordre des octets fait qu'Excel affiche correctement les accents. |
-| **Un seul point d'entrée et un code de sortie** | `python -m src.pipeline` renvoie 0 ou 1 : le Planificateur de tâches, et plus tard une chaîne CI, savent si l'exécution a réussi. |
+| **SQLite pour le relationnel** | Un simple fichier, inclus dans Python : aucun serveur à installer pour corriger le TP. Les contraintes `CHECK` refusent une demande négative ou une heure hors de 0 à 23. |
+| **MongoDB activé par une variable d'environnement** | Sans `MONGODB_URI`, l'écriture NoSQL est sautée et le pipeline tourne partout. Avec Docker, une commande suffit pour l'activer. |
+| **La date comme clé, en SQL comme en NoSQL** | Relancer le pipeline met une heure à jour au lieu de la dupliquer : la persistance est idempotente. |
+| **Un seul point d'entrée et un code de sortie** | `python mod_main.py` renvoie 0 ou 1 : le Planificateur de tâches, et plus tard une chaîne CI, savent si l'exécution a réussi. |
 | **Le Planificateur de tâches Windows plutôt qu'un service en ligne** | Les identifiants du Learner Lab AWS expirent après chaque session. La collecte reste locale et continue ; la publication vers le nuage se fera pendant les sessions. |
 
 ## Éthique et sécurité
 
 - **Le `robots.txt` est vérifié par le code avant tout scraping.** S'il interdit l'accès, répond 403 ou ne répond pas, la collecte est abandonnée. La règle est dans le code, pas seulement dans le rapport.
 - **Le robot s'identifie** avec le nom du projet et un moyen de contact.
+- **Les requêtes sont espacées** : 13, 15 ou 18 secondes, au hasard, entre le `robots.txt` et la page.
+- Détail des règles et des verdicts : [Éthique et conformité de la collecte](docs/ethique-collecte.md).
 - **Quatre collectes par jour au plus.** La fenêtre de 48 heures de la source laisse une large marge.
-- **Aucune donnée personnelle.**
+- **Aucune donnée personnelle**, donc rien à anonymiser avant une jointure. Les trois sources sont des données publiques agrégées.
+- **Un robot honnête.** Le `User-Agent` identifie le projet. Pas de proxy ni d'horaire aléatoire pour masquer l'origine des requêtes : le site autorise la collecte, et quatre requêtes par jour ne le justifieraient pas.
 - **Aucun secret dans le dépôt.** Les identifiants AWS restent dans le fichier de configuration local d'AWS, en dehors du projet.
 - **Les licences sont respectées** : mention des sources, usage non commercial pour les données d'Hydro-Québec.
 
@@ -201,14 +227,14 @@ La conception est documentée par six diagrammes UML, réunis avec leurs explica
 
 | | |
 |---|---|
-| **Tests unitaires** | 103 tests `pytest`, un fichier par module. Les réponses HTTP sont simulées avec `monkeypatch` : aucun test n'a besoin d'Internet. |
+| **Tests unitaires** | 124 tests `pytest`, un fichier par module. Les réponses HTTP sont simulées avec `monkeypatch`, MongoDB avec `mongomock` : aucun test n'a besoin d'Internet ni d'un serveur. |
 | **Données réelles figées** | 6 tests sur une vraie réponse d'Hydro-Québec, versionnée dans `tests/donnees/` pour rester reproductible. |
 | **Intégration** | 3 tests sur les sources en direct, marqués `integration` et exclus par défaut. |
 | **Cas réels** | Chaque difficulté observée a son test : l'espace insécable de Wikipédia, la chute du 11 décembre, le trou de 36 heures, une source en panne avec et sans fichier de secours, un graphique qui plante. |
 | **Résilience** | Code de sortie 0 ou 1, journal à quatre niveaux, repli sur le dernier fichier brut quand une source ne répond pas. |
 
 ```powershell
-pytest -q                                        # 109 tests, sans Internet
+pytest -q                                        # 130 tests, sans Internet
 pytest -q -m integration                         # 3 tests, sources en direct
 ```
 
@@ -224,17 +250,26 @@ python -m venv .venv
 .venv\Scripts\activate
 pip install -r requirements.txt
 
-python -m src.pipeline
+python mod_main.py
 ```
 
-Le pipeline collecte les trois sources, contrôle la qualité, consolide, écrit le CSV dans `data/processed/`, redessine les graphiques et affiche un résumé :
+**Avec MongoDB** (facultatif, Docker Desktop requis) :
+
+```powershell
+docker run -d --name mongo-observatoire -p 27017:27017 mongo:7
+$env:MONGODB_URI = "mongodb://localhost:27017"
+python mod_main.py
+```
+
+Le pipeline collecte les trois sources, contrôle la qualité, consolide, écrit le CSV dans `data/processed/`, l'enregistre dans SQLite (et MongoDB si configuré), redessine les graphiques et affiche un résumé :
 
 ![Exécution du pipeline dans PowerShell : collecte, contrôle de qualité, consolidation et profil horaire](docs/captures/pipeline-terminal.png)
 
 | Tâche | Commande |
 |---|---|
-| Collecte automatique toutes les 6 heures | `schtasks /Create /TN "Observatoire HQ - Collecte" /TR "<chemin du projet>\collecter.bat" /SC HOURLY /MO 6 /F` |
+| Collecte automatique toutes les 6 heures (`<projet>` = chemin complet du dossier) | `schtasks /Create /TN "Observatoire HQ - Collecte" /TR "<projet>\.venv\Scripts\python.exe <projet>\mod_main.py" /SC HOURLY /MO 6 /F` |
 | Redessiner les graphiques sans recollecter | `python -m src.graphiques` |
+| Interroger la base SQL (demande moyenne et pointe par jour) | `python -m src.persistance` |
 | Lire la fin du journal | `Get-Content logs\pipeline.log -Encoding UTF8 -Tail 20` |
 
 ## Livrable
@@ -259,12 +294,19 @@ Le livrable du pipeline est un tableau horaire consolidé. Un exemple réel est 
 - **La détection repère les ruptures, pas les niveaux anormaux.** Après la chute du 11 décembre, les heures restées basses ne sont pas signalées.
 - **Puissance installée n'est pas puissance disponible.** La capacité ne tient compte ni des groupes en entretien, ni de l'éolien et des centrales privées.
 - **Alignement horaire.** La demande d'une heure est une moyenne sur 60 minutes ; la température est une valeur ponctuelle au début de l'heure.
-- **Une seule ville.** La température de Montréal représente tout le Québec.
+- **Une seule ville.** La température de Montréal représente tout le Québec : c'est un biais connu, à corriger avec plusieurs stations pondérées par la population.
+- **Dérive des données.** Un modèle entraîné sur l'hiver verra des données d'été très différentes. L'historique devra couvrir au moins une année complète.
 
 ## Documentation détaillée
 
+- [Conformité à l'énoncé](docs/conformite-enonce.md) : chaque exigence du TP et l'endroit du dépôt qui y répond.
+- [Workflow](docs/workflow.md) : la notation et le schéma du processus de collecte.
+- [Besoins en données](docs/besoins-donnees.md) : domaine, thème, sources retenues et écartées.
+- [Approche 2](docs/approche2-agent-ia.md) : essais de collecte avec un agent IA, comparés au code Python.
+- [Éthique et conformité](docs/ethique-collecte.md) : règles appliquées par le code et verdicts observés.
 - [Guide technique](docs/guide-technique.md) : format de chaque source, rôle de chaque module et de chaque fonction, contrôle de qualité, consolidation, résilience, graphiques, journal et tests.
 - [Conception](docs/conception.md) : l'architecture ETL et les six diagrammes UML, chacun avec son explication.
+- [Le cours et le TP](docs/cours-et-tp.md) : chaque notion vue en classe, séance par séance, et où elle se trouve dans le projet.
 - [Exemple de livrable](docs/exemple/observatoire_exemple.csv) : le tableau consolidé, tel que produit par le pipeline.
 
 ## Feuille de route
@@ -274,12 +316,17 @@ Le livrable du pipeline est un tableau horaire consolidé. Un exemple réel est 
 - [x] Consolidation horaire et taux d'utilisation
 - [x] Pipeline unique, résilient, journalisé, planifié
 - [x] Graphiques redessinés à chaque collecte
-- [x] 112 tests sur trois niveaux, conception UML
-- [ ] Conteneurisation avec Docker
+- [x] Modèle objet (`Centrale`), sérialisation JSON, point d'entrée `mod_main.py`
+- [x] Persistance dans une base SQL (SQLite) et une base NoSQL (MongoDB)
+- [x] 133 tests sur trois niveaux, conception UML
+- [x] Documents de l'énoncé : workflow, besoins en données, approche 2, éthique
+- [x] Pauses aléatoires de 13, 15 ou 18 s entre deux requêtes vers le même site
+- [ ] Conteneurisation avec Docker (`Dockerfile`, `docker-compose.yml`)
 - [ ] Chaîne d'intégration continue avec GitHub Actions
-- [ ] Chargement dans AWS S3, catalogue Glue et requêtes Athena
-- [ ] Ingestion en continu avec Kafka et orchestration avec Airflow
-- [ ] Modèle de prévision de la demande
+- [ ] ETL sur AWS : S3 en entrée, crawler Glue, requêtes Athena, S3 en sortie
+- [ ] Collecte en flux avec Kafka : producteur, sujet, consommateur
+- [ ] Orchestration avec Airflow
+- [ ] Modèle de prévision de la demande (cours suivant)
 
 ## Auteur
 

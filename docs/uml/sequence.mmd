@@ -6,6 +6,7 @@ sequenceDiagram
     participant S as stockage
     participant Q as qualite
     participant F as fusion
+    participant B as persistance
     participant G as graphiques
 
     A->>P: python -m src.pipeline
@@ -32,6 +33,8 @@ sequenceDiagram
     P->>F: ajouter_taux_utilisation(capacité)
     F-->>P: tableau horaire consolidé
     P->>S: sauvegarder_csv()
+    P->>B: persister(tableau, centrales)
+    Note over B: SQLite toujours, MongoDB si MONGODB_URI est défini
     P->>G: generer_graphiques(tableau)
     alt Graphiques réussis
         G-->>P: 3 images PNG dans docs/captures

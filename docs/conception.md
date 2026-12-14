@@ -29,6 +29,8 @@ flowchart LR
 
     OUT[("Chargement<br/>data/processed<br/>CSV consolidé")]
     GR[["Graphiques<br/>docs/captures"]]
+    SQL[("SQL<br/>SQLite")]
+    NOSQL[("NoSQL<br/>MongoDB")]
 
     HQ --> RAW
     OM --> RAW
@@ -36,6 +38,8 @@ flowchart LR
     RAW --> TR
     FU --> OUT
     OUT --> GR
+    OUT --> SQL
+    OUT --> NOSQL
 ```
 
 Image : [`uml/architecture.png`](uml/architecture.png)
@@ -87,7 +91,7 @@ Les modules regroupés par rôle. Le pipeline dépend de tous les autres, mais a
 ```mermaid
 flowchart TB
     subgraph pipeline["«point d'entrée» pipeline"]
-        P["collecter()<br/>charger_historique_demande()<br/>executer() · main()"]
+        P["collecter() · telecharger_centrales()<br/>charger_historique_demande()<br/>executer() · main()"]
     end
     subgraph collecte["«package» collecte"]
         AD["api_demande"]
@@ -106,15 +110,19 @@ flowchart TB
         JO["journal"]
         AF["affichage"]
         GR["graphiques"]
+        MO["modele<br/>Centrale"]
+        PE["persistance<br/>SQL · NoSQL"]
         CF["config"]
     end
 
     P --> AD & AM & SC
     P --> TR & QA & FU
-    P --> ST & JO & AF & GR
+    P --> ST & JO & AF & GR & MO & PE
+    SC --> MO
+    PE --> MO
     SC --> RB
     AD & AM & SC --> ER
-    AD & AM & SC & RB & QA & JO & GR --> CF
+    AD & AM & SC & RB & QA & JO & GR & PE --> CF
     P --> CF
 ```
 
@@ -189,9 +197,32 @@ classDiagram
         +tracer_chronologie(df, dossier) Path
         +generer_graphiques(df, dossier) list
     }
+    class Centrale {
+        «NamedTuple»
+        +nom str
+        +puissance_mw float
+        +type str
+        +mise_en_service str
+        +region str
+        +vers_dict() dict
+        +depuis_dict(donnees)$ Centrale
+    }
+    class NamedTuple
+    NamedTuple <|-- Centrale
+    class persistance {
+        «module»
+        +vers_enregistrements(df) list
+        +connecter_sql(chemin) Connection
+        +enregistrer_sql(df, centrales, chemin) int
+        +lire_sql(requete, chemin, parametres) DataFrame
+        +connecter_mongodb(uri, base) Database
+        +enregistrer_nosql(df, centrales, base) int
+        +persister(df, centrales, chemin_sql, base_nosql)
+    }
     class pipeline {
         «point d'entrée»
         +collecter(nom, telecharger, prefixe, dossier) dict
+        +telecharger_centrales() list
         +charger_historique_demande(dossier) DataFrame
         +executer() tuple
         +main() int
@@ -209,6 +240,9 @@ classDiagram
     pipeline ..> fusion
     pipeline ..> stockage
     pipeline ..> graphiques
+    pipeline ..> persistance
+    scraping_centrales ..> Centrale : crée
+    persistance ..> Centrale : enregistre
     pipeline ..> ErreurCollecte : rattrape
 ```
 
@@ -227,6 +261,7 @@ sequenceDiagram
     participant S as stockage
     participant Q as qualite
     participant F as fusion
+    participant B as persistance
     participant G as graphiques
 
     A->>P: python -m src.pipeline
@@ -253,6 +288,8 @@ sequenceDiagram
     P->>F: ajouter_taux_utilisation(capacité)
     F-->>P: tableau horaire consolidé
     P->>S: sauvegarder_csv()
+    P->>B: persister(tableau, centrales)
+    Note over B: SQLite toujours, MongoDB si MONGODB_URI est défini
     P->>G: generer_graphiques(tableau)
     alt Graphiques réussis
         G-->>P: 3 images PNG dans docs/captures
@@ -297,14 +334,16 @@ flowchart LR
     subgraph PC["«appareil» Poste Windows"]
         direction TB
         TS["«service» Planificateur de tâches<br/>toutes les 6 heures"]
-        BAT["collecter.bat"]
         PY["«environnement» Python .venv<br/>src.pipeline"]
         RAW[("data/raw<br/>JSON")]
         PROC[("data/processed<br/>CSV")]
         LOG[("logs/pipeline.log")]
         CAP[("docs/captures<br/>PNG")]
-        TS --> BAT --> PY
-        PY --> RAW & PROC & LOG & CAP
+        SQL[("data/observatoire.db<br/>SQLite")]
+        MDB[("«conteneur Docker»<br/>MongoDB")]
+        TS -- "python.exe mod_main.py" --> PY
+        PY --> RAW & PROC & LOG & CAP & SQL
+        PY -- "MONGODB_URI" --> MDB
     end
     subgraph Web["«nuage» Internet"]
         HQ["hydroquebec.com<br/>HTTPS · JSON"]

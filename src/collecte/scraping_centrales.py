@@ -1,5 +1,7 @@
 import logging
+import random
 import re
+import time
 
 import requests
 from bs4 import BeautifulSoup
@@ -7,9 +9,13 @@ from bs4 import BeautifulSoup
 from src.collecte.erreurs import ErreurCollecte
 from src.collecte.robots import peut_collecter
 from src.config import TIMEOUT_SECONDES, URL_CENTRALES, USER_AGENT
+from src.modele import Centrale
 
 
 log = logging.getLogger(__name__)
+
+# Pauses vues en classe : une valeur longue tirée au hasard entre deux requêtes vers le même site
+PAUSES_SECONDES = (13, 15, 18)
 
 COLONNE_NOM = "Centrale hydroélectrique"
 COLONNE_PUISSANCE = "Puissance (MW)"
@@ -30,11 +36,21 @@ def _erreur(message):
     return ErreurCollecte(message)
 
 
+def pause_aleatoire(pauses=PAUSES_SECONDES):
+    """Attend 13, 15 ou 18 secondes, au hasard, et retourne la durée choisie."""
+    duree = random.choice(pauses)
+    log.info("Pause de %d s avant la requête suivante vers le même site", duree)
+    time.sleep(duree)
+    return duree
+
+
 def telecharger_page(url=URL_CENTRALES, agent=USER_AGENT, timeout=TIMEOUT_SECONDES):
     """Vérifie le robots.txt, puis télécharge le HTML de la page."""
     if not peut_collecter(url, agent):
         raise _erreur(f"Collecte interdite par le robots.txt pour {url}")
 
+    # Deux requêtes de suite vers Wikipédia (robots.txt, puis la page) : on espace la seconde
+    pause_aleatoire()
     log.info("Téléchargement de la page : %s", url)
 
     try:
@@ -71,7 +87,7 @@ def trouver_tableau_centrales(soupe):
 
 
 def extraire_centrales(html):
-    """Extrait du HTML la liste des centrales, avec leur puissance en nombre."""
+    """Extrait du HTML la liste des centrales, chacune sous forme d'objet Centrale."""
     soupe = BeautifulSoup(html, "html.parser")
 
     # Les notes de bas de page [2], [note 1]… gêneraient la lecture des textes
@@ -101,7 +117,7 @@ def extraire_centrales(html):
             ignorees += 1
             continue
 
-        centrales.append(centrale)
+        centrales.append(Centrale(**centrale))
 
     log.info("%d centrales extraites, %d lignes ignorées", len(centrales), ignorees)
     return centrales
@@ -110,13 +126,13 @@ def extraire_centrales(html):
 if __name__ == "__main__":
     from src.affichage import mw
     from src.journal import configurer_journal
+    from src.modele import capacite_totale
 
     configurer_journal()
     centrales = extraire_centrales(telecharger_page())
 
-    total = sum(c["puissance_mw"] for c in centrales)
-    print(f"{len(centrales)} centrales, puissance totale : {mw(total)}")
+    print(f"{len(centrales)} centrales, puissance totale : {mw(capacite_totale(centrales))}")
 
     print("Les 5 plus puissantes :")
-    for c in sorted(centrales, key=lambda c: c["puissance_mw"], reverse=True)[:5]:
-        print(f"  {c['nom']:<30} {mw(c['puissance_mw']):>10}")
+    for c in sorted(centrales, key=lambda c: c.puissance_mw, reverse=True)[:5]:
+        print(f"  {c.nom:<30} {mw(c.puissance_mw):>10}")

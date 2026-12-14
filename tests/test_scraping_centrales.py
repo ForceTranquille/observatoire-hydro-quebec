@@ -4,6 +4,7 @@ import pytest
 from bs4 import BeautifulSoup
 
 from src.collecte import scraping_centrales
+from src.modele import Centrale
 from src.collecte.scraping_centrales import (
     ErreurCollecte,
     extraire_centrales,
@@ -85,17 +86,17 @@ def test_extrait_les_centrales_et_ignore_la_ligne_incomplete():
 def test_valeurs_de_la_premiere_centrale():
     premiere = extraire_centrales(HTML_EXEMPLE)[0]
 
-    assert premiere == {
-        "nom": "Beauharnois",
-        "type": "Fil de l'eau",
-        "puissance_mw": 1903.0,
-        "mise_en_service": "1932-1961",
-        "region": "Montérégie",
-    }
+    assert premiere == Centrale(
+        nom="Beauharnois",
+        type="Fil de l'eau",
+        puissance_mw=1903.0,
+        mise_en_service="1932-1961",
+        region="Montérégie",
+    )
 
 
 def test_noms_sans_notes_et_avec_leur_complement():
-    noms = [c["nom"] for c in extraire_centrales(HTML_EXEMPLE)]
+    noms = [c.nom for c in extraire_centrales(HTML_EXEMPLE)]
 
     assert noms == ["Beauharnois", "Jean-Lesage (Manic-2)", "Shawinigan-2"]
 
@@ -119,9 +120,43 @@ def test_refuse_de_telecharger_si_robots_txt_l_interdit(monkeypatch):
 
 def test_retourne_le_html_si_autorise(monkeypatch):
     monkeypatch.setattr(scraping_centrales, "peut_collecter", lambda url, agent: True)
+    monkeypatch.setattr(scraping_centrales, "pause_aleatoire", lambda: 0)
     monkeypatch.setattr(
         scraping_centrales.requests, "get",
         lambda url, headers, timeout: FausseReponse(200, "<html>ok</html>"),
     )
 
     assert telecharger_page() == "<html>ok</html>"
+
+# --- pause_aleatoire ---
+
+def test_pause_aleatoire_choisit_une_des_durees_prevues(monkeypatch):
+    attentes = []
+    monkeypatch.setattr(scraping_centrales.time, "sleep", attentes.append)
+
+    duree = scraping_centrales.pause_aleatoire()
+
+    assert duree in (13, 15, 18)
+    assert attentes == [duree]
+
+
+def test_la_pause_a_lieu_entre_robots_txt_et_la_page(monkeypatch):
+    ordre = []
+    monkeypatch.setattr(scraping_centrales, "peut_collecter", lambda url, agent: ordre.append("robots") or True)
+    monkeypatch.setattr(scraping_centrales, "pause_aleatoire", lambda: ordre.append("pause"))
+    monkeypatch.setattr(
+        scraping_centrales.requests, "get",
+        lambda url, headers, timeout: ordre.append("page") or FausseReponse(200, "<html>ok</html>"),
+    )
+
+    telecharger_page()
+
+    assert ordre == ["robots", "pause", "page"]
+
+
+def test_aucune_pause_si_robots_txt_refuse(monkeypatch):
+    monkeypatch.setattr(scraping_centrales, "peut_collecter", lambda url, agent: False)
+    monkeypatch.setattr(scraping_centrales, "pause_aleatoire", lambda: pytest.fail("pause inutile"))
+
+    with pytest.raises(ErreurCollecte):
+        telecharger_page()
