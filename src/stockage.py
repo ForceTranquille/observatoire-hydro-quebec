@@ -46,6 +46,12 @@ def sauvegarder_csv(df, dossier, prefixe, moment=None):
     return chemin
 
 
+def dernier_fichier(dossier, prefixe):
+    """Retourne le fichier JSON le plus récent du préfixe donné, ou None s'il n'y en a aucun."""
+    fichiers = sorted(Path(dossier).glob(f"{prefixe}_*.json"))
+    return fichiers[-1] if fichiers else None
+
+
 if __name__ == "__main__":
     from src.collecte.api_demande import telecharger_demande
     from src.config import DOSSIER_RAW

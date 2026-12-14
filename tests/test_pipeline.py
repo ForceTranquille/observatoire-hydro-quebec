@@ -1,0 +1,54 @@
+from datetime import datetime
+from pathlib import Path
+
+import pandas as pd
+import pytest
+
+from src import pipeline
+from src.collecte.erreurs import ErreurCollecte
+from src.pipeline import collecter, main
+from src.stockage import sauvegarder_json
+
+
+def panne():
+    raise ErreurCollecte("Source indisponible")
+
+
+# --- collecter ---
+
+def test_collecter_sauvegarde_le_brut_et_retourne_les_donnees(tmp_path):
+    donnees = collecter("Test", lambda: {"valeur": 1}, "test", dossier=tmp_path)
+
+    assert donnees == {"valeur": 1}
+    assert len(list(tmp_path.glob("test_*.json"))) == 1
+
+
+def test_collecter_utilise_le_dernier_brut_en_cas_de_panne(tmp_path, caplog):
+    sauvegarder_json({"ancien": True}, tmp_path, "test", datetime(2026, 12, 13, 18, 0))
+
+    donnees = collecter("Test", panne, "test", dossier=tmp_path)
+
+    assert donnees == {"ancien": True}
+    assert "Test indisponible" in caplog.text
+
+
+def test_collecter_relance_l_erreur_sans_fichier_de_secours(tmp_path):
+    with pytest.raises(ErreurCollecte, match="indisponible"):
+        collecter("Test", panne, "test", dossier=tmp_path)
+
+
+# --- main ---
+
+def test_main_retourne_1_et_journalise_si_le_pipeline_echoue(monkeypatch, caplog):
+    monkeypatch.setattr(pipeline, "configurer_journal", lambda: None)
+    monkeypatch.setattr(pipeline, "executer", panne)
+
+    assert main() == 1
+    assert "Pipeline arrêté" in caplog.text
+
+
+def test_main_retourne_0_si_tout_va_bien(monkeypatch):
+    monkeypatch.setattr(pipeline, "configurer_journal", lambda: None)
+    monkeypatch.setattr(pipeline, "executer", lambda: (pd.DataFrame(), Path("observatoire_test.csv")))
+
+    assert main() == 0

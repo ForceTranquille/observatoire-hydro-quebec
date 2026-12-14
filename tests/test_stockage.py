@@ -1,16 +1,22 @@
 import logging
 from datetime import datetime
 
-from src.stockage import formater_date_fichier, lire_json, sauvegarder_json
+import pandas as pd
+
+from src.stockage import dernier_fichier, formater_date_fichier, lire_json, sauvegarder_csv, sauvegarder_json
 
 
 MOMENT_FIXE = datetime(2026, 12, 11, 0, 50)
 DONNEES = {"source": "Hydro-Québec", "details": [{"demandeTotal": 24015.0}]}
 
 
+# --- formater_date_fichier ---
+
 def test_formater_date_fichier_au_bon_format():
     assert formater_date_fichier(MOMENT_FIXE) == "20261211_0050"
 
+
+# --- sauvegarder_json et lire_json ---
 
 def test_nom_du_fichier_contient_prefixe_et_date(tmp_path):
     chemin = sauvegarder_json(DONNEES, tmp_path, "demande", MOMENT_FIXE)
@@ -46,3 +52,36 @@ def test_journalise_le_nom_du_fichier(tmp_path, caplog):
     sauvegarder_json(DONNEES, tmp_path, "demande", MOMENT_FIXE)
 
     assert "demande_20261211_0050.json" in caplog.text
+
+
+# --- sauvegarder_csv ---
+
+def test_sauvegarder_csv_nom_et_contenu(tmp_path):
+    df = pd.DataFrame({"jour_semaine": ["jeudi", "vendredi"], "demande_mw": [28300, 27638]})
+
+    chemin = sauvegarder_csv(df, tmp_path, "observatoire", MOMENT_FIXE)
+
+    assert chemin.name == "observatoire_20261211_0050.csv"
+    assert pd.read_csv(chemin, encoding="utf-8-sig").equals(df)
+
+
+def test_sauvegarder_csv_conserve_les_accents(tmp_path):
+    df = pd.DataFrame({"ville": ["Montréal"]})
+
+    chemin = sauvegarder_csv(df, tmp_path, "test", MOMENT_FIXE)
+
+    assert "Montréal" in chemin.read_text(encoding="utf-8-sig")
+
+
+# --- dernier_fichier ---
+
+def test_dernier_fichier_retourne_le_plus_recent(tmp_path):
+    sauvegarder_json({}, tmp_path, "meteo", datetime(2026, 12, 11, 8, 0))
+    sauvegarder_json({}, tmp_path, "meteo", datetime(2026, 12, 14, 10, 0))
+    sauvegarder_json({}, tmp_path, "demande", datetime(2026, 12, 15, 9, 0))
+
+    assert dernier_fichier(tmp_path, "meteo").name == "meteo_20261214_1000.json"
+
+
+def test_dernier_fichier_retourne_none_si_aucun(tmp_path):
+    assert dernier_fichier(tmp_path, "meteo") is None
