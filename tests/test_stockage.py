@@ -85,3 +85,12 @@ def test_dernier_fichier_retourne_le_plus_recent(tmp_path):
 
 def test_dernier_fichier_retourne_none_si_aucun(tmp_path):
     assert dernier_fichier(tmp_path, "meteo") is None
+
+
+def test_dernier_fichier_accepte_une_autre_extension(tmp_path):
+    (tmp_path / "observatoire_20261214_1000.csv").write_text("a")
+    (tmp_path / "observatoire_20261214_1500.csv").write_text("b")
+    (tmp_path / "observatoire_20261214_1600.json").write_text("c")
+
+    assert dernier_fichier(tmp_path, "observatoire", extension="csv").name == "observatoire_20261214_1500.csv"
+

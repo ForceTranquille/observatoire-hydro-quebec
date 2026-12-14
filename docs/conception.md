@@ -44,6 +44,10 @@ flowchart LR
     OUT --> GR
     OUT --> SQL
     OUT --> NOSQL
+    OUT -- "boto3" --> S3E[("S3 input")]
+    S3E --> GL[["Crawler Glue<br/>catalogue"]]
+    GL --> ATH[["Athena<br/>requête SQL"]]
+    ATH --> S3S[("S3 output")]
 ```
 
 Image : [`uml/architecture.png`](uml/architecture.png)
@@ -72,12 +76,14 @@ flowchart LR
         UC8(("Utiliser le fichier<br/>brut de secours"))
         UC9(("Publier la demande<br/>dans Kafka"))
         UC10(("Consommer le flux"))
+        UC11(("Lancer l'ETL sur AWS"))
     end
 
     Analyste --- UC1
     Analyste --- UC6
     Analyste --- UC7
     Analyste --- UC10
+    Analyste --- UC11
     UC1 -. "include" .-> UC9
     Planif --- UC1
     UC1 -. "include" .-> UC2
@@ -108,6 +114,9 @@ flowchart TB
         RB["robots"]
         ER["erreurs<br/>ErreurCollecte"]
     end
+    subgraph nuage["«package» nuage"]
+        AW["etl_aws<br/>S3 · Glue · Athena"]
+    end
     subgraph flux["«package» flux"]
         PR["producteur<br/>Kafka"]
         CO["consommateur<br/>Kafka"]
@@ -130,13 +139,14 @@ flowchart TB
     P --> AD & AM & SC
     P --> PR
     CO --> PE
+    AW --> ST
     P --> TR & QA & FU
     P --> ST & JO & AF & GR & MO & PE
     SC --> MO
     PE --> MO
     SC --> RB
     AD & AM & SC --> ER
-    AD & AM & SC & RB & QA & JO & GR & PE & PR & CO --> CF
+    AD & AM & SC & RB & QA & JO & GR & PE & PR & CO & AW --> CF
     P --> CF
 ```
 
@@ -233,6 +243,20 @@ classDiagram
         +enregistrer_nosql(df, centrales, base) int
         +persister(df, centrales, parametres_sql, base_nosql)
     }
+    class etl_aws {
+        «module»
+        +creer_bucket(s3, nom, region)
+        +deposer_csv(s3, chemin_csv, bucket) str
+        +preparer_robot(glue, bucket, base, nom, role)
+        +lancer_robot(glue, nom, attendre, delai_max)
+        +interroger_athena(athena, requete, base, bucket_sortie) DataFrame
+        +publier_resultat(s3, identifiant, bucket_sortie) str
+        +main() int
+    }
+    class ErreurAWS
+    Exception <|-- ErreurAWS
+    etl_aws ..> ErreurAWS : lève
+    etl_aws ..> stockage
     class producteur {
         «module»
         +creer_producteur(serveurs) KafkaProducer
@@ -358,7 +382,7 @@ Image : [`uml/activite-qualite.png`](uml/activite-qualite.png)
 
 ## 6. Déploiement
 
-Où chaque pièce s'exécute. Aujourd'hui, tout tourne sur un poste Windows et appelle trois services en HTTPS. Le chargement vers AWS est prévu : il est tracé en pointillé.
+Où chaque pièce s'exécute. Le pipeline tourne sur un poste Windows, lancé par le Planificateur de tâches, et appelle trois services en HTTPS. Les bases et Kafka tournent dans des conteneurs Docker. Le code part sur GitHub, où la chaîne CI le vérifie à chaque push. Pendant une session Learner Lab, `python mod_main.py aws` envoie le tableau consolidé vers S3, puis Glue et Athena.
 
 ```mermaid
 flowchart LR
@@ -389,7 +413,7 @@ flowchart LR
         CI["GitHub Actions<br/>flake8 · pytest · docker build"]
         REPO -- déclenche --> CI
     end
-    subgraph AWS["«nuage» AWS, prévu"]
+    subgraph AWS["«nuage» AWS Learner Lab · us-east-1"]
         S3I[("S3 input")]
         GL["Glue · Athena"]
         S3O[("S3 output")]
@@ -397,7 +421,7 @@ flowchart LR
     end
     PY -- HTTPS --> HQ & OM & WP
     PC -- "git push" --> REPO
-    PROC -. boto3 .-> S3I
+    PROC -- "boto3 · mod_main.py aws" --> S3I
 ```
 
 Image : [`uml/deploiement.png`](uml/deploiement.png)

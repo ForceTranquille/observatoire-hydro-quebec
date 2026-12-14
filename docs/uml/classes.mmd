@@ -84,6 +84,20 @@ classDiagram
         +enregistrer_nosql(df, centrales, base) int
         +persister(df, centrales, parametres_sql, base_nosql)
     }
+    class etl_aws {
+        «module»
+        +creer_bucket(s3, nom, region)
+        +deposer_csv(s3, chemin_csv, bucket) str
+        +preparer_robot(glue, bucket, base, nom, role)
+        +lancer_robot(glue, nom, attendre, delai_max)
+        +interroger_athena(athena, requete, base, bucket_sortie) DataFrame
+        +publier_resultat(s3, identifiant, bucket_sortie) str
+        +main() int
+    }
+    class ErreurAWS
+    Exception <|-- ErreurAWS
+    etl_aws ..> ErreurAWS : lève
+    etl_aws ..> stockage
     class producteur {
         «module»
         +creer_producteur(serveurs) KafkaProducer

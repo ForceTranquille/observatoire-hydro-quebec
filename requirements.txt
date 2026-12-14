@@ -6,5 +6,4 @@ psycopg[binary]
 pymongo
 python-dotenv
 kafka-python
-pytest
-mongomock
+boto3

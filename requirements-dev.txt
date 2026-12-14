@@ -1,0 +1,6 @@
+# Outils de développement : tests et imitations des services (MongoDB, AWS)
+-r requirements.txt
+pytest
+mongomock
+moto[s3,glue,athena]
+flake8

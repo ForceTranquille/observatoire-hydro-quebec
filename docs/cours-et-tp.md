@@ -19,7 +19,7 @@ Ce document reprend, séance par séance, les notions vues en classe dans le cou
 | Données structurées, semi-structurées et non structurées | Les deux API livrent du JSON (semi-structuré), Wikipédia du HTML (semi-structuré), et le livrable est un CSV (structuré). Voir [les sources](../README.md#les-trois-sources) | ✅ |
 | Données d'entraînement et données réelles : loi normale, valeurs aberrantes, dérive (*drift*) | Le contrôle de qualité signale les variations aberrantes au lieu de les supprimer, et la dérive est citée dans les [limites](../README.md#limites-connues) | ✅ |
 | Rôles : ingénieur de données, gouvernance, anonymisation, DPO | Le projet joue le rôle de l'ingénieur de données. Gouvernance et anonymisation sont traitées dans [Éthique et sécurité](../README.md#éthique-et-sécurité) | ✅ |
-| Outils de collecte (SSIS, Fabric, Azure, AWS) ou programmation | Collecte programmée en Python ; AWS à venir | ✅ 🔜 |
+| Outils de collecte (SSIS, Fabric, Azure, AWS) ou programmation | Collecte programmée en Python, puis chargement sur AWS avec S3, Glue et Athena | ✅ |
 | Projet de base : `mod_main.py` et un environnement `.venv` | `mod_main.py` à la racine est le point d'entrée ; les bibliothèques sont installées dans `.venv` | ✅ |
 | PEP 8 : `snake_case` pour les variables et fonctions, `MAJUSCULES` pour les constantes, `CamelCase` pour les classes | `ajouter_taux_utilisation()`, `SEUIL_VARIATION_MW`, `ErreurCollecte`, `Centrale` | ✅ |
 | Intelligence artificielle, apprentissage supervisé, non supervisé, par renforcement | Contexte du programme ; le tableau horaire servira plus tard à un modèle de régression | ➖ |
@@ -105,7 +105,7 @@ Ce document reprend, séance par séance, les notions vues en classe dans le cou
 | Collecte en flux (*streaming*) : vitesse, volume, variété | La demande d'Hydro-Québec arrive toutes les 15 minutes : chaque mesure est publiée dans Kafka en plus du traitement par lots | ✅ |
 | Kafka : producteur, courtier, sujet (*topic*), consommateur, découplage, Zookeeper | `flux/producteur.py` publie dans le sujet `hydro-quebec.demande` ; `flux/consommateur.py` lit avec un groupe et range dans MongoDB | ✅ |
 | Kafka et Zookeeper dans Docker, avec `docker-compose.yml` | Deux services de `docker-compose.yml`, à côté de PostgreSQL et MongoDB | ✅ |
-| ETL sur AWS : S3 en entrée, robot d'exploration (*crawler*) Glue, requêtes Athena, S3 en sortie, rôle IAM | Buckets `observatoire-hydro-quebec-input` et `-output`, envoi avec boto3 | 🔜 |
+| ETL sur AWS : S3 en entrée, robot d'exploration (*crawler*) Glue, requêtes Athena, S3 en sortie, rôle IAM | `etl_aws.py` : buckets `observatoire-hydro-quebec-input` et `-output`, crawler avec le rôle `LabRole`, requête Athena, résultat publié dans S3 | ✅ |
 
 ## 7 décembre : outils collaboratifs
 
@@ -113,5 +113,5 @@ Ce document reprend, séance par séance, les notions vues en classe dans le cou
 |---|---|---|
 | Git et GitHub : dépôt local, *commit*, *push*, branche `main` | Le projet est versionné sur GitHub depuis sa première ligne | ✅ |
 | Chaîne CI en six étapes : *pull*, *push*, serveur CI, *build*, notification, livrable | `.github/workflows/ci.yml` : `flake8`, 146 tests contre un PostgreSQL jetable, image Docker, résumé, rapport de tests en artefact | ✅ |
-| CI puis CD : du développement à la production | La CI d'abord ; le déploiement suivra avec AWS | 🔜 |
+| CI puis CD : du développement à la production | La CI tourne à chaque push ; le chargement vers AWS se lance à la main, car les identifiants du Learner Lab expirent à chaque session | ✅ |
 | Orchestration avec Airflow | Un DAG qui enchaîne collecte, qualité, consolidation et chargement | 🔜 |

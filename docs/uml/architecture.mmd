@@ -35,3 +35,7 @@ flowchart LR
     OUT --> GR
     OUT --> SQL
     OUT --> NOSQL
+    OUT -- "boto3" --> S3E[("S3 input")]
+    S3E --> GL[["Crawler Glue<br/>catalogue"]]
+    GL --> ATH[["Athena<br/>requête SQL"]]
+    ATH --> S3S[("S3 output")]

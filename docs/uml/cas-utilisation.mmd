@@ -17,12 +17,14 @@ flowchart LR
         UC8(("Utiliser le fichier<br/>brut de secours"))
         UC9(("Publier la demande<br/>dans Kafka"))
         UC10(("Consommer le flux"))
+        UC11(("Lancer l'ETL sur AWS"))
     end
 
     Analyste --- UC1
     Analyste --- UC6
     Analyste --- UC7
     Analyste --- UC10
+    Analyste --- UC11
     UC1 -. "include" .-> UC9
     Planif --- UC1
     UC1 -. "include" .-> UC2

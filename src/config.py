@@ -38,6 +38,15 @@ KAFKA_SERVEURS = os.environ.get("KAFKA_SERVEURS")
 SUJET_DEMANDE = "hydro-quebec.demande"
 GROUPE_CONSOMMATEUR = "observatoire-hydro-quebec"
 
+# ETL sur AWS (Learner Lab) : S3 en entrée, crawler Glue, Athena, S3 en sortie.
+# Les identifiants AWS ne sont jamais ici : boto3 les lit dans le profil de l'utilisateur (~/.aws).
+AWS_REGION = os.environ.get("AWS_REGION", "us-east-1")
+S3_ENTREE = os.environ.get("S3_ENTREE", "observatoire-hydro-quebec-input")
+S3_SORTIE = os.environ.get("S3_SORTIE", "observatoire-hydro-quebec-output")
+GLUE_BASE = "observatoire_hydro_quebec"
+GLUE_ROBOT = "observatoire-hydro-quebec-crawler"
+GLUE_ROLE = os.environ.get("GLUE_ROLE", "LabRole")  # rôle IAM fourni par le Learner Lab
+
 # Source 3 : météo horaire de Montréal (Open-Meteo, licence CC BY 4.0)
 URL_METEO = "https://api.open-meteo.com/v1/forecast"
 PARAMS_METEO = {

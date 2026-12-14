@@ -9,6 +9,9 @@ flowchart TB
         RB["robots"]
         ER["erreurs<br/>ErreurCollecte"]
     end
+    subgraph nuage["«package» nuage"]
+        AW["etl_aws<br/>S3 · Glue · Athena"]
+    end
     subgraph flux["«package» flux"]
         PR["producteur<br/>Kafka"]
         CO["consommateur<br/>Kafka"]
@@ -31,11 +34,12 @@ flowchart TB
     P --> AD & AM & SC
     P --> PR
     CO --> PE
+    AW --> ST
     P --> TR & QA & FU
     P --> ST & JO & AF & GR & MO & PE
     SC --> MO
     PE --> MO
     SC --> RB
     AD & AM & SC --> ER
-    AD & AM & SC & RB & QA & JO & GR & PE & PR & CO --> CF
+    AD & AM & SC & RB & QA & JO & GR & PE & PR & CO & AW --> CF
     P --> CF

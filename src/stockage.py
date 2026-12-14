@@ -46,9 +46,9 @@ def sauvegarder_csv(df, dossier, prefixe, moment=None):
     return chemin
 
 
-def dernier_fichier(dossier, prefixe):
-    """Retourne le fichier JSON le plus récent du préfixe donné, ou None s'il n'y en a aucun."""
-    fichiers = sorted(Path(dossier).glob(f"{prefixe}_*.json"))
+def dernier_fichier(dossier, prefixe, extension="json"):
+    """Retourne le fichier le plus récent du préfixe donné, ou None s'il n'y en a aucun."""
+    fichiers = sorted(Path(dossier).glob(f"{prefixe}_*.{extension}"))
     return fichiers[-1] if fichiers else None
 
 

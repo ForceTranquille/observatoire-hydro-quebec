@@ -26,7 +26,7 @@ flowchart LR
         CI["GitHub Actions<br/>flake8 · pytest · docker build"]
         REPO -- déclenche --> CI
     end
-    subgraph AWS["«nuage» AWS, prévu"]
+    subgraph AWS["«nuage» AWS Learner Lab · us-east-1"]
         S3I[("S3 input")]
         GL["Glue · Athena"]
         S3O[("S3 output")]
@@ -34,4 +34,4 @@ flowchart LR
     end
     PY -- HTTPS --> HQ & OM & WP
     PC -- "git push" --> REPO
-    PROC -. boto3 .-> S3I
+    PROC -- "boto3 · mod_main.py aws" --> S3I

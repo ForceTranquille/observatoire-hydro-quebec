@@ -414,20 +414,21 @@ Les créneaux vides d'Hydro-Québec sont un comportement normal de la source : i
 | `test_api_meteo.py` | 8 | Mêmes cas, paramètres envoyés, listes de longueurs différentes |
 | `test_robots.py` | 7 | Règles `Allow` / `Disallow`, 404, 403, site injoignable |
 | `test_scraping_centrales.py` | 17 | Nettoyage des nombres (6 cas paramétrés), choix du tableau, notes, ligne incomplète, refus du `robots.txt`, pause aléatoire et son ordre |
-| `test_stockage.py` | 10 | Noms datés, création des dossiers, aller-retour JSON et CSV, accents, dernier fichier |
+| `test_stockage.py` | 11 | Noms datés, création des dossiers, aller-retour JSON et CSV, accents, dernier fichier |
 | `test_transformation.py` | 12 | Créneaux vides, types, tri, enrichissement, météo |
 | `test_qualite.py` | 11 | Doublons, chute du 11 décembre, trou de 36 heures, tri préalable |
 | `test_fusion.py` | 6 | Moyenne horaire, heures incomplètes, propagation de l'anomalie, jointure |
 | `test_modele.py` | 5 | Valeurs par défaut, aller-retour JSON, capacité totale |
 | `test_persistance.py` | 13 | Création des tables, mise à jour sans doublon en SQL et en NoSQL, contraintes `CHECK`, transaction annulée, base non configurée, panne d'une base |
 | `test_pipeline.py` | 7 | Fichier de secours, absence de secours, codes de sortie, graphiques en panne, sérialisation des centrales |
-| `test_flux.py` | 14 | Messages et clés, confirmation, Kafka absent ou en panne, rangement dans MongoDB, relecture sans doublon, offsets, commandes de `mod_main.py` |
+| `test_flux.py` | 15 | Messages et clés, confirmation, Kafka absent ou en panne, rangement dans MongoDB, relecture sans doublon, offsets, commandes de `mod_main.py`, dont `aws` |
+| `test_etl_aws.py` | 16 | Buckets existants ou créés, dépôt sans BOM et remplacé, crawler prêt, en échec ou trop lent, requête Athena réussie ou refusée, chaîne complète, identifiants absents, piste selon l'erreur |
 | `test_graphiques.py` | 12 | Jours complets, heures de nuit, pente connue, trous, trois images créées, cas sans données |
 | `test_affichage.py` | 7 | Format des MW, barres, pointes, DataFrame vide |
 | `test_journal.py` | 3 | Fichier, niveau et message, détails de Kafka masqués |
 | `test_donnees_reelles.py` | 6 | Vrai fichier figé : conformité, pas de trou, plage réaliste |
 | `test_integration.py` | 3 | Sources en direct, exclus par défaut |
-| **Total** | **149** | |
+| **Total** | **167** | |
 
 Les échantillons des tests unitaires reprennent des valeurs réelles, modifiées pour couvrir les cas limites. Le fichier `tests/donnees/demande_reelle.json` est une vraie réponse d'Hydro-Québec, figée pour que les tests restent reproductibles.
 
@@ -438,7 +439,7 @@ Les échantillons des tests unitaires reprennent des valeurs réelles, modifiée
 | Choix | Raison |
 |---|---|
 | `FROM python:3.11-slim` | Image officielle légère, la version utilisée en classe |
-| `requirements.txt` copié et installé **avant** le code | Docker garde cette couche en cache : changer une ligne de code ne réinstalle pas les bibliothèques |
+| `requirements.txt` (bibliothèques d'exécution seulement) copié et installé **avant** le code | Docker garde cette couche en cache : changer une ligne de code ne réinstalle pas les bibliothèques |
 | Seuls `mod_main.py` et `src/` sont copiés | `.dockerignore` exclut `.env`, `.venv`, `data/`, `logs/`, `docs/` et `tests/` : aucun secret ni fichier local dans l'image |
 | `ENV TZ=America/Toronto` et le paquet `tzdata` | Sans fuseau, un conteneur vit en UTC : les fichiers bruts seraient datés avec 5 heures d'avance |
 | `CMD ["python", "mod_main.py"]` | Le même point d'entrée que sur Windows |
@@ -461,13 +462,60 @@ Les six étapes vues en classe, sur GitHub Actions :
 | 1. *Pull* | Le développeur part de la dernière version de `main` |
 | 2. *Push* | Un push ou une pull request sur `main` déclenche la chaîne |
 | 3. Serveur CI | Une machine Ubuntu de GitHub, avec un service PostgreSQL 16 jetable |
-| 4. *Build* | Installation des dépendances, contrôle du code avec `flake8`, 146 tests (PostgreSQL compris), construction de l'image Docker |
+| 4. *Build* | Installation de `requirements-dev.txt`, contrôle du code avec `flake8`, 164 tests (PostgreSQL compris), construction de l'image Docker |
 | 5. Notification | Résumé dans l'onglet Actions ; courriel de GitHub si la chaîne échoue ; badge rouge ou vert dans le README |
 | 6. Livrable | Artefact téléchargeable : le rapport de tests (`rapport-tests.xml`) et l'exemple de tableau consolidé |
 
 Le mot de passe du PostgreSQL de la chaîne est écrit en clair dans le fichier : c'est voulu, la base est créée pour la chaîne puis détruite, elle ne protège rien. Les vrais mots de passe restent dans `.env`, sur le poste.
 
-## 15. Exploitation
+## 15. ETL sur AWS
+
+`src/etl_aws.py` · commande `python mod_main.py aws`
+
+Le pipeline ETL vu en classe, sur AWS Academy Learner Lab :
+
+```
+data/processed/observatoire_*.csv
+      │  1. dépôt (boto3)
+      ▼
+s3://observatoire-hydro-quebec-input/demande_horaire/observatoire.csv
+      │  2. le crawler Glue lit le CSV et crée la table demande_horaire
+      ▼
+catalogue Glue · base observatoire_hydro_quebec
+      │  3. requête SQL Athena : demande moyenne et pointe par heure
+      ▼
+s3://observatoire-hydro-quebec-output/resultats/profil_horaire.csv
+```
+
+| Fonction | Rôle |
+|---|---|
+| `creer_bucket(s3, nom, region)` | Réutilise le bucket s'il existe déjà (créé dans la console, par exemple), sinon le crée |
+| `conseil(erreur)` | Traduit l'erreur AWS en piste concrète : session expirée, droit refusé, nom de bucket déjà pris |
+| `deposer_csv(s3, chemin_csv, bucket)` | Dépose le dernier CSV consolidé, **sans le BOM** qu'Athena lirait dans le nom de la première colonne ; remplace le dépôt précédent, puisque le CSV contient déjà tout l'historique |
+| `preparer_robot(glue, …)` | Crée la base du catalogue et le crawler, avec le rôle `LabRole` du Learner Lab |
+| `lancer_robot(glue, …)` | Lance le crawler et attend qu'il soit prêt (10 minutes au plus) ; signale un crawler en échec |
+| `interroger_athena(athena, requete, …)` | Exécute la requête, attend son résultat et le retourne dans un DataFrame |
+| `publier_resultat(s3, identifiant, …)` | Copie le CSV écrit par Athena sous un nom stable : `resultats/profil_horaire.csv` |
+| `executer(…)` et `main()` | Les trois étapes, et un code de sortie 0 ou 1 |
+
+**Pourquoi une commande à part.** Les identifiants du Learner Lab expirent à la fin de chaque session : l'ETL AWS se lance à la main, session ouverte, au lieu d'être planifié toutes les 6 heures comme la collecte.
+
+**Identifiants.** boto3 les lit dans `C:\Users\<vous>\.aws\credentials`, jamais dans le dépôt. Au début de chaque session, recopier le bloc *AWS Details → AWS CLI* du Learner Lab dans ce fichier, puis vérifier avec `aws sts get-caller-identity`.
+
+**Droits du Learner Lab.** Selon le cours, le rôle `voclabs` peut refuser la création de bucket par programme (`AccessDenied`). Dans ce cas, créer les deux buckets une fois dans la console S3 : le programme les réutilise ensuite sans chercher à les recréer.
+
+**Noms des buckets.** Un nom de bucket est unique dans tout AWS. Si `observatoire-hydro-quebec-input` est déjà pris, changer `S3_ENTREE` et `S3_SORTIE` dans `.env`.
+
+```powershell
+aws sts get-caller-identity          # la session Learner Lab répond
+python mod_main.py                   # un CSV consolidé à jour
+python mod_main.py aws               # S3 → Glue → Athena → S3, puis le résultat à l'écran
+aws s3 ls s3://observatoire-hydro-quebec-output/resultats/
+```
+
+Les tests utilisent `moto`, une imitation d'AWS en mémoire, pour S3 et le catalogue Glue ; le crawler et Athena, qui prennent du temps, sont imités par de petites classes qui passent par les mêmes états (`RUNNING`, `READY`, `SUCCEEDED`, `FAILED`). Aucun test n'envoie de requête vers AWS.
+
+## 16. Exploitation
 
 | Tâche | Commande |
 |---|---|
@@ -475,6 +523,8 @@ Le mot de passe du PostgreSQL de la chaîne est écrit en clair dans le fichier 
 | Démarrer les bases de données et Kafka | `docker compose up -d` |
 | Lire le flux Kafka et le ranger dans MongoDB | `python mod_main.py consommer` |
 | Lancer le pipeline dans un conteneur | `docker compose run --rm pipeline` |
+| Lancer l'ETL sur AWS (session Learner Lab ouverte) | `python mod_main.py aws` |
+| Installer les outils de test | `pip install -r requirements-dev.txt` |
 | Interroger la base SQL | `python -m src.persistance` |
 | Redessiner les graphiques seulement | `python -m src.graphiques` |
 | Code de sortie | `$LASTEXITCODE` |

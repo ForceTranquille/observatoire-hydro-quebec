@@ -178,6 +178,14 @@ def test_mod_main_lance_le_consommateur(monkeypatch):
     assert mod_main.main(["consommer"]) == 0
 
 
+def test_mod_main_lance_l_etl_aws(monkeypatch):
+    monkeypatch.setattr(mod_main, "configurer_journal", lambda: None)
+    monkeypatch.setattr(mod_main, "executer_pipeline", lambda: pytest.fail("pipeline lancé"))
+    monkeypatch.setattr(mod_main.etl_aws, "main", lambda: 0)
+
+    assert mod_main.main(["aws"]) == 0
+
+
 def test_mod_main_refuse_une_commande_inconnue():
     with pytest.raises(SystemExit):
         mod_main.main(["supprimer"])
