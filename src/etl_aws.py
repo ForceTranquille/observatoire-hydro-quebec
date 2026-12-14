@@ -7,13 +7,16 @@ dans le profil de l'utilisateur (~/.aws/credentials), jamais dans le dépôt.
     data/processed/observatoire_*.csv
         │  1. dépôt
         ▼
-    s3://…-input/demande_horaire/observatoire.csv
+    s3://<bucket d'entrée>/input/demande_horaire/observatoire.csv
         │  2. le crawler Glue lit le CSV et crée la table demande_horaire
         ▼
     catalogue Glue : base observatoire_hydro_quebec
         │  3. requête SQL Athena
         ▼
-    s3://…-output/resultats/profil_horaire.csv
+    s3://<bucket de sortie>/output/resultats/profil_horaire.csv
+
+Les dossiers input/ et output/ rendent le rôle de chaque fichier visible, même quand le lab
+impose ses propres noms de bucket.
 """
 
 import logging
@@ -37,9 +40,12 @@ from src.stockage import dernier_fichier
 
 log = logging.getLogger(__name__)
 
+DOSSIER_ENTREE = "input"
+DOSSIER_SORTIE = "output"
 DOSSIER_S3 = "demande_horaire"  # le crawler nomme la table d'après ce dossier
-CLE_DONNEES = f"{DOSSIER_S3}/observatoire.csv"
-CLE_RESULTAT = "resultats/profil_horaire.csv"
+CLE_DONNEES = f"{DOSSIER_ENTREE}/{DOSSIER_S3}/observatoire.csv"
+DOSSIER_ATHENA = f"{DOSSIER_SORTIE}/athena"
+CLE_RESULTAT = f"{DOSSIER_SORTIE}/resultats/profil_horaire.csv"
 
 REQUETE_PROFIL = """
     SELECT heure,
@@ -81,6 +87,9 @@ def creer_bucket(s3, nom, region=AWS_REGION):
 def conseil(erreur):
     """Traduit les erreurs AWS les plus fréquentes du Learner Lab en une piste concrète."""
     code = erreur.response["Error"]["Code"] if isinstance(erreur, ClientError) else ""
+    message = erreur.response["Error"].get("Message", "") if isinstance(erreur, ClientError) else ""
+    if "iam:PassRole" in message:
+        return "le crawler doit utiliser le rôle IAM prévu par le lab : mettre son nom dans GLUE_ROLE, dans .env"
     if code in ("ExpiredToken", "InvalidClientTokenId"):
         return "la session Learner Lab est expirée : relancer Start Lab et recopier le bloc AWS CLI dans ~/.aws/credentials"
     if code in ("AccessDenied", "AccessDeniedException"):
@@ -118,7 +127,7 @@ def preparer_robot(glue, bucket=S3_ENTREE, base=GLUE_BASE, nom=GLUE_ROBOT, role=
             Name=nom,
             Role=role,
             DatabaseName=base,
-            Targets={"S3Targets": [{"Path": f"s3://{bucket}/{DOSSIER_S3}/"}]},
+            Targets={"S3Targets": [{"Path": f"s3://{bucket}/{DOSSIER_ENTREE}/{DOSSIER_S3}/"}]},
         )
         log.info("Glue : crawler %s créé", nom)
     except glue.exceptions.AlreadyExistsException:
@@ -151,7 +160,7 @@ def interroger_athena(athena, requete, base=GLUE_BASE, bucket_sortie=S3_SORTIE,
     identifiant = athena.start_query_execution(
         QueryString=requete,
         QueryExecutionContext={"Database": base},
-        ResultConfiguration={"OutputLocation": f"s3://{bucket_sortie}/athena/"},
+        ResultConfiguration={"OutputLocation": f"s3://{bucket_sortie}/{DOSSIER_ATHENA}/"},
     )["QueryExecutionId"]
 
     attendu = 0
@@ -179,7 +188,7 @@ def publier_resultat(s3, identifiant, bucket_sortie=S3_SORTIE):
     s3.copy_object(
         Bucket=bucket_sortie,
         Key=CLE_RESULTAT,
-        CopySource={"Bucket": bucket_sortie, "Key": f"athena/{identifiant}.csv"},
+        CopySource={"Bucket": bucket_sortie, "Key": f"{DOSSIER_ATHENA}/{identifiant}.csv"},
     )
     log.info("S3 : résultat publié dans s3://%s/%s", bucket_sortie, CLE_RESULTAT)
     return CLE_RESULTAT

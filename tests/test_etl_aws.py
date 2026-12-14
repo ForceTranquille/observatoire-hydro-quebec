@@ -111,7 +111,7 @@ def test_deposer_csv_retire_le_bom_pour_athena(s3, csv_consolide):
     cle = deposer_csv(s3, csv_consolide, ENTREE)
 
     contenu = s3.get_object(Bucket=ENTREE, Key=cle)["Body"].read()
-    assert cle == CLE_DONNEES
+    assert cle == "input/demande_horaire/observatoire.csv"
     assert contenu.startswith(b"date,demande_mw,heure")
 
 
@@ -135,8 +135,8 @@ def test_creer_bucket_utilise_un_bucket_cree_dans_la_console(s3, monkeypatch):
     creer_bucket(s3, ENTREE)
 
 
-def erreur_aws(code):
-    return ClientError({"Error": {"Code": code, "Message": "test"}}, "CreateBucket")
+def erreur_aws(code, message="test"):
+    return ClientError({"Error": {"Code": code, "Message": message}}, "CreateBucket")
 
 
 @pytest.mark.parametrize("code, piste", [
@@ -148,6 +148,12 @@ def test_conseil_donne_une_piste_selon_l_erreur(code, piste):
     assert piste in etl_aws.conseil(erreur_aws(code))
 
 
+def test_conseil_reconnait_un_role_glue_refuse():
+    erreur = erreur_aws("AccessDeniedException", "is not authorized to perform: iam:PassRole on resource: role/LabRole")
+
+    assert "GLUE_ROLE" in etl_aws.conseil(erreur)
+
+
 # --- Glue ---
 
 def test_preparer_robot_cree_la_base_et_le_crawler(glue):
@@ -156,7 +162,7 @@ def test_preparer_robot_cree_la_base_et_le_crawler(glue):
 
     robot = glue.get_crawler(Name="robot-test")["Crawler"]
     assert robot["DatabaseName"] == "observatoire_test"
-    assert robot["Targets"]["S3Targets"][0]["Path"] == f"s3://{ENTREE}/demande_horaire/"
+    assert robot["Targets"]["S3Targets"][0]["Path"] == f"s3://{ENTREE}/input/demande_horaire/"
 
 
 def test_lancer_robot_attend_qu_il_soit_pret():
@@ -190,7 +196,7 @@ def test_interroger_athena_retourne_un_dataframe():
     assert identifiant == "abc-123"
     assert list(resultat.columns) == ["heure", "demande_moyenne"]
     assert resultat["demande_moyenne"].tolist() == ["23127.0", "26740.0"]
-    assert faux.sortie == f"s3://{SORTIE}/athena/"
+    assert faux.sortie == f"s3://{SORTIE}/output/athena/"
 
 
 def test_interroger_athena_signale_une_requete_en_echec():
@@ -206,7 +212,7 @@ def test_executer_enchaine_les_trois_etapes(s3, csv_consolide, monkeypatch):
 
     # Athena écrit son résultat dans le bucket de sortie : on l'imite pour que la copie fonctionne
     def interroger(athena, requete, attendre):
-        s3.put_object(Bucket=SORTIE, Key="athena/abc-123.csv", Body=b"heure,demande_moyenne\n8,26740.0\n")
+        s3.put_object(Bucket=SORTIE, Key="output/athena/abc-123.csv", Body=b"heure,demande_moyenne\n8,26740.0\n")
         return "abc-123", pd.DataFrame({"heure": ["8"], "demande_moyenne": ["26740.0"]})
 
     monkeypatch.setattr(etl_aws, "interroger_athena", interroger)
@@ -216,6 +222,7 @@ def test_executer_enchaine_les_trois_etapes(s3, csv_consolide, monkeypatch):
     assert resultat["demande_moyenne"].tolist() == ["26740.0"]
     assert s3.list_objects_v2(Bucket=ENTREE)["Contents"][0]["Key"] == CLE_DONNEES
     assert s3.get_object(Bucket=SORTIE, Key=CLE_RESULTAT)["Body"].read().startswith(b"heure")
+    assert CLE_RESULTAT == "output/resultats/profil_horaire.csv"
 
 
 def test_main_sans_csv_retourne_1(tmp_path, monkeypatch, caplog):

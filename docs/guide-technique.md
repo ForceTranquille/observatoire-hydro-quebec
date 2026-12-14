@@ -422,13 +422,13 @@ Les créneaux vides d'Hydro-Québec sont un comportement normal de la source : i
 | `test_persistance.py` | 13 | Création des tables, mise à jour sans doublon en SQL et en NoSQL, contraintes `CHECK`, transaction annulée, base non configurée, panne d'une base |
 | `test_pipeline.py` | 7 | Fichier de secours, absence de secours, codes de sortie, graphiques en panne, sérialisation des centrales |
 | `test_flux.py` | 15 | Messages et clés, confirmation, Kafka absent ou en panne, rangement dans MongoDB, relecture sans doublon, offsets, commandes de `mod_main.py`, dont `aws` |
-| `test_etl_aws.py` | 16 | Buckets existants ou créés, dépôt sans BOM et remplacé, crawler prêt, en échec ou trop lent, requête Athena réussie ou refusée, chaîne complète, identifiants absents, piste selon l'erreur |
+| `test_etl_aws.py` | 17 | Buckets existants ou créés, dépôt sans BOM et remplacé, crawler prêt, en échec ou trop lent, requête Athena réussie ou refusée, chaîne complète, identifiants absents, piste selon l'erreur |
 | `test_graphiques.py` | 12 | Jours complets, heures de nuit, pente connue, trous, trois images créées, cas sans données |
 | `test_affichage.py` | 7 | Format des MW, barres, pointes, DataFrame vide |
 | `test_journal.py` | 3 | Fichier, niveau et message, détails de Kafka masqués |
 | `test_donnees_reelles.py` | 6 | Vrai fichier figé : conformité, pas de trou, plage réaliste |
 | `test_integration.py` | 3 | Sources en direct, exclus par défaut |
-| **Total** | **167** | |
+| **Total** | **168** | |
 
 Les échantillons des tests unitaires reprennent des valeurs réelles, modifiées pour couvrir les cas limites. Le fichier `tests/donnees/demande_reelle.json` est une vraie réponse d'Hydro-Québec, figée pour que les tests restent reproductibles.
 
@@ -462,7 +462,7 @@ Les six étapes vues en classe, sur GitHub Actions :
 | 1. *Pull* | Le développeur part de la dernière version de `main` |
 | 2. *Push* | Un push ou une pull request sur `main` déclenche la chaîne |
 | 3. Serveur CI | Une machine Ubuntu de GitHub, avec un service PostgreSQL 16 jetable |
-| 4. *Build* | Installation de `requirements-dev.txt`, contrôle du code avec `flake8`, 164 tests (PostgreSQL compris), construction de l'image Docker |
+| 4. *Build* | Installation de `requirements-dev.txt`, contrôle du code avec `flake8`, 165 tests (PostgreSQL compris), construction de l'image Docker |
 | 5. Notification | Résumé dans l'onglet Actions ; courriel de GitHub si la chaîne échoue ; badge rouge ou vert dans le README |
 | 6. Livrable | Artefact téléchargeable : le rapport de tests (`rapport-tests.xml`) et l'exemple de tableau consolidé |
 
@@ -478,25 +478,27 @@ Le pipeline ETL vu en classe, sur AWS Academy Learner Lab :
 data/processed/observatoire_*.csv
       │  1. dépôt (boto3)
       ▼
-s3://observatoire-hydro-quebec-input/demande_horaire/observatoire.csv
+s3://<bucket d'entrée>/input/demande_horaire/observatoire.csv
       │  2. le crawler Glue lit le CSV et crée la table demande_horaire
       ▼
 catalogue Glue · base observatoire_hydro_quebec
       │  3. requête SQL Athena : demande moyenne et pointe par heure
       ▼
-s3://observatoire-hydro-quebec-output/resultats/profil_horaire.csv
+s3://<bucket de sortie>/output/resultats/profil_horaire.csv
 ```
 
 | Fonction | Rôle |
 |---|---|
 | `creer_bucket(s3, nom, region)` | Réutilise le bucket s'il existe déjà (créé dans la console, par exemple), sinon le crée |
 | `conseil(erreur)` | Traduit l'erreur AWS en piste concrète : session expirée, droit refusé, nom de bucket déjà pris |
-| `deposer_csv(s3, chemin_csv, bucket)` | Dépose le dernier CSV consolidé, **sans le BOM** qu'Athena lirait dans le nom de la première colonne ; remplace le dépôt précédent, puisque le CSV contient déjà tout l'historique |
+| `deposer_csv(s3, chemin_csv, bucket)` | Dépose le dernier CSV consolidé dans le dossier `input/`, **sans le BOM** qu'Athena lirait dans le nom de la première colonne ; remplace le dépôt précédent, puisque le CSV contient déjà tout l'historique |
 | `preparer_robot(glue, …)` | Crée la base du catalogue et le crawler, avec le rôle `LabRole` du Learner Lab |
 | `lancer_robot(glue, …)` | Lance le crawler et attend qu'il soit prêt (10 minutes au plus) ; signale un crawler en échec |
 | `interroger_athena(athena, requete, …)` | Exécute la requête, attend son résultat et le retourne dans un DataFrame |
-| `publier_resultat(s3, identifiant, …)` | Copie le CSV écrit par Athena sous un nom stable : `resultats/profil_horaire.csv` |
+| `publier_resultat(s3, identifiant, …)` | Copie le CSV écrit par Athena sous un nom stable : `output/resultats/profil_horaire.csv` |
 | `executer(…)` et `main()` | Les trois étapes, et un code de sortie 0 ou 1 |
+
+**Les dossiers `input/` et `output/`.** Dans un bucket S3, un « dossier » n'est qu'un préfixe dans le nom de l'objet. Le lab du cours impose ses propres buckets (`data-science-bucket--…` et `glue-1950-bucket--…`) et interdit d'en créer : les préfixes `input/` et `output/` gardent visible le rôle de chaque fichier, quels que soient les noms des buckets.
 
 **Pourquoi une commande à part.** Les identifiants du Learner Lab expirent à la fin de chaque session : l'ETL AWS se lance à la main, session ouverte, au lieu d'être planifié toutes les 6 heures comme la collecte.
 
@@ -504,13 +506,15 @@ s3://observatoire-hydro-quebec-output/resultats/profil_horaire.csv
 
 **Droits du Learner Lab.** Selon le cours, le rôle `voclabs` peut refuser la création de bucket par programme (`AccessDenied`). Dans ce cas, créer les deux buckets une fois dans la console S3 : le programme les réutilise ensuite sans chercher à les recréer.
 
+**Rôle du crawler.** Le crawler Glue a besoin d'un rôle IAM que le lab nous laisse lui confier (`iam:PassRole`). Son nom dépend du lab : `LabRole` dans le Learner Lab général, `gluelab` dans le lab Glue du cours. Le mettre dans `GLUE_ROLE`, dans `.env`.
+
 **Noms des buckets.** Un nom de bucket est unique dans tout AWS. Si `observatoire-hydro-quebec-input` est déjà pris, changer `S3_ENTREE` et `S3_SORTIE` dans `.env`.
 
 ```powershell
 aws sts get-caller-identity          # la session Learner Lab répond
 python mod_main.py                   # un CSV consolidé à jour
 python mod_main.py aws               # S3 → Glue → Athena → S3, puis le résultat à l'écran
-aws s3 ls s3://observatoire-hydro-quebec-output/resultats/
+aws s3 ls s3://<bucket de sortie>/output/resultats/
 ```
 
 Les tests utilisent `moto`, une imitation d'AWS en mémoire, pour S3 et le catalogue Glue ; le crawler et Athena, qui prennent du temps, sont imités par de petites classes qui passent par les mêmes états (`RUNNING`, `READY`, `SUCCEEDED`, `FAILED`). Aucun test n'envoie de requête vers AWS.
