@@ -1,3 +1,4 @@
+import os
 from pathlib import Path
 
 # Source 1 : demande d'électricité (Hydro-Québec, données ouvertes)
@@ -12,6 +13,14 @@ DOSSIER_RAW = RACINE / "data" / "raw"
 DOSSIER_PROCESSED = RACINE / "data" / "processed"
 DOSSIER_LOGS = RACINE / "logs"
 DOSSIER_CAPTURES = RACINE / "docs" / "captures"
+
+# Persistance relationnelle (SQL) : une base SQLite, un simple fichier, sans serveur
+FICHIER_SQLITE = RACINE / "data" / "observatoire.db"
+
+# Persistance NoSQL (MongoDB) : l'adresse vient d'une variable d'environnement.
+# Sans elle, l'écriture dans MongoDB est simplement sautée.
+MONGODB_URI = os.environ.get("MONGODB_URI")
+MONGODB_BASE = "observatoire_hydro_quebec"
 
 # Source 3 : météo horaire de Montréal (Open-Meteo, licence CC BY 4.0)
 URL_METEO = "https://api.open-meteo.com/v1/forecast"
