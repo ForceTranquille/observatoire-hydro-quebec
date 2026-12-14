@@ -30,5 +30,5 @@ URL_CENTRALES = "https://fr.wikipedia.org/wiki/Liste_des_centrales_hydro%C3%A9le
 USER_AGENT = "observatoire-hydro-quebec/1.0 (projet etudiant; rabi.marhoum@outlook.com)"
 
 # Contrôle de qualité : variation maximale jugée normale entre deux mesures de 15 minutes.
-# Variations normales observées : moins de 700 MW. Anomalie du 11/12 à 10 h 45 : -4 547 MW.
+# Variations normales observées : jusqu'à 784 MW. Anomalie du 11/12 à 10 h 45 : -4 547 MW.
 SEUIL_VARIATION_MW = 2000
