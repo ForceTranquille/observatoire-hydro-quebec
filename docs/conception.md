@@ -18,6 +18,8 @@ flowchart LR
     end
 
     RAW[("Zone brute<br/>data/raw<br/>JSON datés")]
+    K[["Kafka<br/>sujet hydro-quebec.demande"]]
+    FLUX[("MongoDB<br/>demande_flux")]
 
     subgraph T["Transformation"]
         direction TB
@@ -33,6 +35,8 @@ flowchart LR
     NOSQL[("NoSQL<br/>MongoDB")]
 
     HQ --> RAW
+    HQ -- "producteur" --> K
+    K -- "consommateur" --> FLUX
     OM --> RAW
     WP --> RAW
     RAW --> TR
@@ -66,11 +70,15 @@ flowchart LR
         UC6(("Consulter le résumé"))
         UC7(("Lire le journal"))
         UC8(("Utiliser le fichier<br/>brut de secours"))
+        UC9(("Publier la demande<br/>dans Kafka"))
+        UC10(("Consommer le flux"))
     end
 
     Analyste --- UC1
     Analyste --- UC6
     Analyste --- UC7
+    Analyste --- UC10
+    UC1 -. "include" .-> UC9
     Planif --- UC1
     UC1 -. "include" .-> UC2
     UC1 -. "include" .-> UC4
@@ -100,6 +108,10 @@ flowchart TB
         RB["robots"]
         ER["erreurs<br/>ErreurCollecte"]
     end
+    subgraph flux["«package» flux"]
+        PR["producteur<br/>Kafka"]
+        CO["consommateur<br/>Kafka"]
+    end
     subgraph traitement["«package» traitement"]
         TR["transformation"]
         QA["qualite"]
@@ -116,13 +128,15 @@ flowchart TB
     end
 
     P --> AD & AM & SC
+    P --> PR
+    CO --> PE
     P --> TR & QA & FU
     P --> ST & JO & AF & GR & MO & PE
     SC --> MO
     PE --> MO
     SC --> RB
     AD & AM & SC --> ER
-    AD & AM & SC & RB & QA & JO & GR & PE --> CF
+    AD & AM & SC & RB & QA & JO & GR & PE & PR & CO --> CF
     P --> CF
 ```
 
@@ -219,6 +233,19 @@ classDiagram
         +enregistrer_nosql(df, centrales, base) int
         +persister(df, centrales, parametres_sql, base_nosql)
     }
+    class producteur {
+        «module»
+        +creer_producteur(serveurs) KafkaProducer
+        +vers_messages(demande) list
+        +publier_demande(demande, producteur, sujet) int
+        +diffuser_demande(demande, serveurs) int
+    }
+    class consommateur {
+        «module»
+        +creer_consommateur(serveurs, sujet, groupe) KafkaConsumer
+        +consommer(consommateur, base, collection) int
+        +main() int
+    }
     class pipeline {
         «point d'entrée»
         +collecter(nom, telecharger, prefixe, dossier) dict
@@ -241,6 +268,8 @@ classDiagram
     pipeline ..> stockage
     pipeline ..> graphiques
     pipeline ..> persistance
+    pipeline ..> producteur
+    consommateur ..> persistance
     scraping_centrales ..> Centrale : crée
     persistance ..> Centrale : enregistre
     pipeline ..> ErreurCollecte : rattrape
@@ -261,10 +290,11 @@ sequenceDiagram
     participant S as stockage
     participant Q as qualite
     participant F as fusion
+    participant K as Kafka
     participant B as persistance
     participant G as graphiques
 
-    A->>P: python -m src.pipeline
+    A->>P: python mod_main.py
     loop Pour chaque source : demande, météo, centrales
         P->>C: télécharger()
         alt Collecte réussie
@@ -282,6 +312,7 @@ sequenceDiagram
         end
     end
     P->>S: lire tous les fichiers bruts de demande
+    P->>K: diffuser_demande() · une mesure par message
     P->>Q: controler_qualite(historique)
     Q-->>P: doublons retirés, trous et anomalies signalés
     P->>F: demande_par_heure() puis fusionner()
@@ -341,10 +372,12 @@ flowchart LR
         CAP[("docs/captures<br/>PNG")]
         SQL[("«conteneur Docker»<br/>PostgreSQL 16")]
         MDB[("«conteneur Docker»<br/>MongoDB 7")]
+        KF["«conteneur Docker»<br/>Kafka + Zookeeper"]
         TS -- "python.exe mod_main.py" --> PY
         PY --> RAW & PROC & LOG & CAP
         PY -- ".env" --> SQL
         PY -- ".env" --> MDB
+        PY -- "localhost:9092" --> KF
     end
     subgraph Web["«nuage» Internet"]
         HQ["hydroquebec.com<br/>HTTPS · JSON"]

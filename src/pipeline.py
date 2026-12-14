@@ -9,6 +9,7 @@ from src.collecte.api_meteo import telecharger_meteo
 from src.collecte.erreurs import ErreurCollecte
 from src.collecte.scraping_centrales import extraire_centrales, telecharger_page
 from src.config import DOSSIER_PROCESSED, DOSSIER_RAW
+from src.flux.producteur import diffuser_demande
 from src.fusion import ajouter_taux_utilisation, demande_par_heure, fusionner
 from src.graphiques import generer_graphiques
 from src.journal import configurer_journal
@@ -52,21 +53,24 @@ def executer():
     log.info("===== Début du pipeline =====")
 
     # 1. Collecte des trois sources, avec sauvegarde du brut
-    collecter("Demande", telecharger_demande, "demande")
+    demande_brute = collecter("Demande", telecharger_demande, "demande")
     meteo_brute = collecter("Météo", telecharger_meteo, "meteo")
     brutes = collecter("Centrales", telecharger_centrales, "centrales")
     centrales = [Centrale.depuis_dict(d) for d in brutes]
 
-    # 2. Qualité et transformation
+    # 2. Collecte en flux : chaque mesure de demande est aussi publiée dans Kafka
+    diffuser_demande(vers_dataframe(extraire_mesures(demande_brute)))
+
+    # 3. Qualité et transformation
     demande = controler_qualite(charger_historique_demande())
     meteo = meteo_vers_dataframe(meteo_brute)
     capacite = capacite_totale(centrales)
 
-    # 3. Fusion, enrichissement et sauvegarde
+    # 4. Fusion, enrichissement et sauvegarde
     final = enrichir(ajouter_taux_utilisation(fusionner(demande_par_heure(demande), meteo), capacite))
     chemin = sauvegarder_csv(final, DOSSIER_PROCESSED, "observatoire")
 
-    # 4. Persistance dans une base SQL (PostgreSQL) et une base NoSQL (MongoDB)
+    # 5. Persistance dans une base SQL (PostgreSQL) et une base NoSQL (MongoDB)
     persister(final, centrales)
 
     log.info("===== Pipeline terminé : %d heures dans %s =====", len(final), chemin.name)

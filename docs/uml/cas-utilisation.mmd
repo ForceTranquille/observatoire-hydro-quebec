@@ -15,11 +15,15 @@ flowchart LR
         UC6(("Consulter le résumé"))
         UC7(("Lire le journal"))
         UC8(("Utiliser le fichier<br/>brut de secours"))
+        UC9(("Publier la demande<br/>dans Kafka"))
+        UC10(("Consommer le flux"))
     end
 
     Analyste --- UC1
     Analyste --- UC6
     Analyste --- UC7
+    Analyste --- UC10
+    UC1 -. "include" .-> UC9
     Planif --- UC1
     UC1 -. "include" .-> UC2
     UC1 -. "include" .-> UC4

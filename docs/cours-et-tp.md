@@ -102,9 +102,9 @@ Ce document reprend, séance par séance, les notions vues en classe dans le cou
 
 | Notion | Dans le projet | Statut |
 |---|---|---|
-| Collecte en flux (*streaming*) : vitesse, volume, variété | La demande d'Hydro-Québec arrive toutes les 15 minutes : un bon candidat pour un flux | 🔜 |
-| Kafka : producteur, courtier, sujet (*topic*), consommateur, découplage, Zookeeper | `producer.py` publie chaque mesure dans un sujet ; `consumer.py` la lit et l'écrit dans la zone brute | 🔜 |
-| Kafka et Zookeeper dans Docker, avec `docker-compose.yml` | Le fichier compose du cours, adapté au projet | 🔜 |
+| Collecte en flux (*streaming*) : vitesse, volume, variété | La demande d'Hydro-Québec arrive toutes les 15 minutes : chaque mesure est publiée dans Kafka en plus du traitement par lots | ✅ |
+| Kafka : producteur, courtier, sujet (*topic*), consommateur, découplage, Zookeeper | `flux/producteur.py` publie dans le sujet `hydro-quebec.demande` ; `flux/consommateur.py` lit avec un groupe et range dans MongoDB | ✅ |
+| Kafka et Zookeeper dans Docker, avec `docker-compose.yml` | Deux services de `docker-compose.yml`, à côté de PostgreSQL et MongoDB | ✅ |
 | ETL sur AWS : S3 en entrée, robot d'exploration (*crawler*) Glue, requêtes Athena, S3 en sortie, rôle IAM | Buckets `observatoire-hydro-quebec-input` et `-output`, envoi avec boto3 | 🔜 |
 
 ## 7 décembre : outils collaboratifs

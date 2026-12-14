@@ -23,11 +23,13 @@ flowchart TD
 
     C --> C1
     C7 -- non --> X([Fin : arrêt, code de sortie 1])
+    C6 --> K[(Kafka<br/>sujet hydro-quebec.demande)]
+    K -. consommateur .-> KM[(MongoDB<br/>demande_flux)]
     C6 --> D[Typage en DataFrame]
     D --> E[Contrôle de qualité<br/>doublons · trous · variations]
     E --> F[Consolidation<br/>moyenne horaire · fusion · taux]
     F --> G[(CSV consolidé<br/>data/processed)]
-    G --> H[(Base SQL)]
+    G --> H[(Base SQL<br/>PostgreSQL)]
     G --> I[(Base NoSQL<br/>MongoDB)]
     G --> J[Graphiques]
     J --> Z([Fin : code de sortie 0])

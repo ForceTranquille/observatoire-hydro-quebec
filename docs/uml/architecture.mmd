@@ -9,6 +9,8 @@ flowchart LR
     end
 
     RAW[("Zone brute<br/>data/raw<br/>JSON datés")]
+    K[["Kafka<br/>sujet hydro-quebec.demande"]]
+    FLUX[("MongoDB<br/>demande_flux")]
 
     subgraph T["Transformation"]
         direction TB
@@ -24,6 +26,8 @@ flowchart LR
     NOSQL[("NoSQL<br/>MongoDB")]
 
     HQ --> RAW
+    HQ -- "producteur" --> K
+    K -- "consommateur" --> FLUX
     OM --> RAW
     WP --> RAW
     RAW --> TR

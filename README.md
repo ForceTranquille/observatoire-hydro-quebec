@@ -9,10 +9,11 @@ La demande d'Hydro-Québec aux 15 minutes, la température heure par heure et la
 [![Python 3.12+](https://img.shields.io/badge/Python-3.12%2B-3776AB?logo=python&logoColor=white)](https://www.python.org)
 [![pandas 3](https://img.shields.io/badge/pandas-3-150458?logo=pandas&logoColor=white)](https://pandas.pydata.org)
 [![Beautiful Soup](https://img.shields.io/badge/scraping-Beautiful_Soup-4B8BBE)](https://www.crummy.com/software/BeautifulSoup/)
-[![Tests](https://img.shields.io/badge/tests-134-2EA44F?logo=pytest&logoColor=white)](#qualité)
+[![Tests](https://img.shields.io/badge/tests-148-2EA44F?logo=pytest&logoColor=white)](#qualité)
 [![Sources](https://img.shields.io/badge/sources-3_ouvertes-0B3D6B)](#les-trois-sources)
 [![SQL](https://img.shields.io/badge/SQL-PostgreSQL_16-4169E1?logo=postgresql&logoColor=white)](docs/guide-technique.md#9-persistance-sql-et-nosql)
 [![NoSQL](https://img.shields.io/badge/NoSQL-MongoDB_7-47A248?logo=mongodb&logoColor=white)](docs/guide-technique.md#9-persistance-sql-et-nosql)
+[![Kafka](https://img.shields.io/badge/flux-Kafka-231F20?logo=apachekafka&logoColor=white)](docs/guide-technique.md#10-collecte-en-flux-avec-kafka)
 [![Docker](https://img.shields.io/badge/Docker-Compose-2496ED?logo=docker&logoColor=white)](docker-compose.yml)
 [![UML](https://img.shields.io/badge/conception-6_diagrammes_UML-6A4CE2)](docs/conception.md)
 
@@ -77,6 +78,7 @@ Le processus a été décrit avant d'écrire le code, comme le demande l'énonc�
 | **Contrôle de qualité** | Retire les doublons, signale les trous dans la série et les variations brusques, sans supprimer aucune mesure. |
 | **Consolidation** | Passe la demande à l'heure, la fusionne avec la température, calcule le taux d'utilisation de la capacité et ajoute l'heure, le jour et le type de jour. |
 | **Chargement** | Écrit le tableau consolidé en CSV, lisible dans Excel avec les accents. |
+| **Collecte en flux** | Publie chaque mesure de demande dans un sujet Kafka ; un consommateur indépendant la lit et la range dans MongoDB, sans perte ni doublon. |
 | **Persistance SQL et NoSQL** | Enregistre le tableau et les centrales dans PostgreSQL (tables typées, contraintes) et dans MongoDB (documents JSON), deux serveurs lancés dans Docker, sans jamais dupliquer une heure. |
 | **Graphiques** | Redessine les trois graphiques du README à partir du dernier tableau. Une erreur de tracé ne fait jamais échouer la collecte. |
 | **Résilience** | Si une source ne répond pas, le pipeline se rabat sur son dernier fichier brut et continue. |
@@ -124,6 +126,7 @@ Un découpage ETL strict : chaque module a une seule responsabilité. La collect
 | **Extraction** | `collecte/api_demande.py`, `api_meteo.py`, `robots.py`, `scraping_centrales.py`, `erreurs.py` | Deux API JSON et un scraper. Toutes les pannes deviennent une seule `ErreurCollecte`. |
 | **Transformation** | `transformation.py`, `qualite.py`, `fusion.py` | JSON vers DataFrame typé, contrôle de qualité, passage à l'heure et fusion. |
 | **Chargement** | `stockage.py` | Zone brute JSON datée, tableau final en CSV. |
+| **Flux** | `flux/producteur.py`, `flux/consommateur.py` | Producteur et consommateur Kafka, découplés par un sujet. |
 | **Persistance** | `persistance.py` | PostgreSQL et MongoDB, écritures idempotentes. |
 | **Modèle** | `modele.py` | La classe `Centrale`, un `NamedTuple` sérialisé en JSON et désérialisé à la lecture. |
 | **Orchestration** | `mod_main.py`, `pipeline.py`, `journal.py`, `config.py`, `affichage.py`, `graphiques.py` | Point d'entrée unique, journal, paramètres, résumé et graphiques. |
@@ -138,12 +141,13 @@ observatoire-hydro-quebec/
 │   ├── stockage.py          Zone brute JSON, CSV, dernier fichier
 │   ├── modele.py            Classe Centrale (NamedTuple), sérialisation
 │   ├── persistance.py       Base SQL (PostgreSQL) et base NoSQL (MongoDB)
+│   ├── flux/                Producteur et consommateur Kafka
 │   ├── graphiques.py        Graphiques redessinés à chaque collecte
 │   ├── pipeline.py          Point d'entrée unique
 │   └── config.py            URL, paramètres, chemins, seuil
 ├── tests/                   Un fichier de tests par module, et un vrai fichier figé
 ├── docs/                    Guide technique, conception UML, lien avec le cours, captures, exemple
-├── docker-compose.yml       PostgreSQL et MongoDB
+├── docker-compose.yml       PostgreSQL, MongoDB, Zookeeper et Kafka
 ├── .env.example             Modèle de configuration, sans vrai mot de passe
 └── mod_main.py              Point d'entrée unique, aussi lancé par le Planificateur de tâches
 ```
@@ -210,6 +214,8 @@ La conception est documentée par six diagrammes UML, réunis avec leurs explica
 | **CSV en `utf-8-sig`** | La marque d'ordre des octets fait qu'Excel affiche correctement les accents. |
 | **PostgreSQL et MongoDB dans Docker** | Deux vrais serveurs, lancés par un seul `docker compose up -d`, avec des volumes nommés pour garder les données. Les contraintes `CHECK` de PostgreSQL refusent une demande négative ou une heure hors de 0 à 23. |
 | **Identifiants dans un `.env` non versionné** | `config.py` et `docker-compose.yml` lisent le même fichier `.env`. Seul le modèle `.env.example`, sans vrai mot de passe, est dans le dépôt. |
+| **Kafka en plus du lot, pas à la place** | Le CSV reste produit toutes les 6 heures ; Kafka ajoute une voie en flux, découplée, pour la demande aux 15 minutes. |
+| **La date comme clé des messages** | L'offset n'est confirmé qu'après l'écriture dans MongoDB : un message relu remplace son document au lieu de le dupliquer. |
 | **Une base absente ne bloque rien** | Sans configuration, l'écriture est sautée ; en panne, elle est journalisée en `ERROR`. Le CSV reste le livrable de référence. |
 | **La date comme clé, en SQL comme en NoSQL** | Relancer le pipeline met une heure à jour au lieu de la dupliquer : la persistance est idempotente. |
 | **Un seul point d'entrée et un code de sortie** | `python mod_main.py` renvoie 0 ou 1 : le Planificateur de tâches, et plus tard une chaîne CI, savent si l'exécution a réussi. |
@@ -231,14 +237,14 @@ La conception est documentée par six diagrammes UML, réunis avec leurs explica
 
 | | |
 |---|---|
-| **Tests unitaires** | 125 tests `pytest`, un fichier par module. Les réponses HTTP sont simulées avec `monkeypatch`, MongoDB avec `mongomock`. Les tests PostgreSQL utilisent le vrai serveur de Docker, dans un schéma temporaire supprimé après chaque test. |
+| **Tests unitaires** | 139 tests `pytest`, un fichier par module. Les réponses HTTP sont simulées avec `monkeypatch`, MongoDB avec `mongomock`, Kafka avec de faux producteurs et consommateurs. Les tests PostgreSQL utilisent le vrai serveur de Docker, dans un schéma temporaire supprimé après chaque test. |
 | **Données réelles figées** | 6 tests sur une vraie réponse d'Hydro-Québec, versionnée dans `tests/donnees/` pour rester reproductible. |
 | **Intégration** | 3 tests sur les sources en direct, marqués `integration` et exclus par défaut. |
 | **Cas réels** | Chaque difficulté observée a son test : l'espace insécable de Wikipédia, la chute du 11 décembre, le trou de 36 heures, une source en panne avec et sans fichier de secours, un graphique qui plante. |
 | **Résilience** | Code de sortie 0 ou 1, journal à quatre niveaux, repli sur le dernier fichier brut quand une source ne répond pas. |
 
 ```powershell
-pytest -q                                        # 131 tests, sans Internet (6 demandent PostgreSQL)
+pytest -q                                        # 145 tests, sans Internet (6 demandent PostgreSQL)
 pytest -q -m integration                         # 3 tests, sources en direct
 ```
 
@@ -261,8 +267,9 @@ python mod_main.py
 
 ```powershell
 Copy-Item .env.example .env      # puis remplacer les deux mots de passe dans .env
-docker compose up -d             # PostgreSQL et MongoDB
-python mod_main.py
+docker compose up -d             # PostgreSQL, MongoDB, Zookeeper et Kafka
+python mod_main.py               # pipeline complet, publie aussi la demande dans Kafka
+python mod_main.py consommer     # lit le flux Kafka et le range dans MongoDB
 ```
 
 Sans Docker, le pipeline tourne quand même : il écrit le CSV et signale dans le journal que les bases sont sautées.
@@ -324,13 +331,13 @@ Le livrable du pipeline est un tableau horaire consolidé. Un exemple réel est 
 - [x] Graphiques redessinés à chaque collecte
 - [x] Modèle objet (`Centrale`), sérialisation JSON, point d'entrée `mod_main.py`
 - [x] Persistance dans PostgreSQL et MongoDB, lancés avec Docker Compose
-- [x] 134 tests sur trois niveaux, conception UML
+- [x] Collecte en flux avec Kafka : producteur, sujet, consommateur
+- [x] 148 tests sur trois niveaux, conception UML
 - [x] Documents de l'énoncé : workflow, besoins en données, approche 2, éthique
 - [x] Pauses aléatoires de 13, 15 ou 18 s entre deux requêtes vers le même site
 - [ ] Conteneurisation du pipeline (`Dockerfile`)
 - [ ] Chaîne d'intégration continue avec GitHub Actions
 - [ ] ETL sur AWS : S3 en entrée, crawler Glue, requêtes Athena, S3 en sortie
-- [ ] Collecte en flux avec Kafka : producteur, sujet, consommateur
 - [ ] Orchestration avec Airflow
 - [ ] Modèle de prévision de la demande (cours suivant)
 

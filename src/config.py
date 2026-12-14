@@ -33,6 +33,11 @@ POSTGRES = {
 MONGODB_URI = os.environ.get("MONGODB_URI")
 MONGODB_BASE = os.environ.get("MONGODB_BASE", "observatoire_hydro_quebec")
 
+# Collecte en flux : Kafka, lancé dans Docker (docker-compose.yml)
+KAFKA_SERVEURS = os.environ.get("KAFKA_SERVEURS")
+SUJET_DEMANDE = "hydro-quebec.demande"
+GROUPE_CONSOMMATEUR = "observatoire-hydro-quebec"
+
 # Source 3 : météo horaire de Montréal (Open-Meteo, licence CC BY 4.0)
 URL_METEO = "https://api.open-meteo.com/v1/forecast"
 PARAMS_METEO = {

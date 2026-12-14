@@ -84,6 +84,19 @@ classDiagram
         +enregistrer_nosql(df, centrales, base) int
         +persister(df, centrales, parametres_sql, base_nosql)
     }
+    class producteur {
+        «module»
+        +creer_producteur(serveurs) KafkaProducer
+        +vers_messages(demande) list
+        +publier_demande(demande, producteur, sujet) int
+        +diffuser_demande(demande, serveurs) int
+    }
+    class consommateur {
+        «module»
+        +creer_consommateur(serveurs, sujet, groupe) KafkaConsumer
+        +consommer(consommateur, base, collection) int
+        +main() int
+    }
     class pipeline {
         «point d'entrée»
         +collecter(nom, telecharger, prefixe, dossier) dict
@@ -106,6 +119,8 @@ classDiagram
     pipeline ..> stockage
     pipeline ..> graphiques
     pipeline ..> persistance
+    pipeline ..> producteur
+    consommateur ..> persistance
     scraping_centrales ..> Centrale : crée
     persistance ..> Centrale : enregistre
     pipeline ..> ErreurCollecte : rattrape

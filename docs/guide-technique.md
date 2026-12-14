@@ -18,12 +18,13 @@ centrales
 Chaque exécution de `python mod_main.py` (ou `python -m src.pipeline`) :
 
 1. collecte les trois sources et sauvegarde chacune dans la zone brute ;
-2. combine **tous** les fichiers bruts de demande pour former l'historique ;
-3. contrôle la qualité de l'historique ;
-4. passe la demande à l'heure, la fusionne avec la température et calcule le taux d'utilisation ;
-5. écrit le CSV consolidé, puis l'enregistre dans une base SQL et une base NoSQL ;
-6. redessine les graphiques et affiche le résumé ;
-7. retourne le code de sortie 0, ou 1 en cas d'échec.
+2. publie chaque mesure de demande dans Kafka (collecte en flux) ;
+3. combine **tous** les fichiers bruts de demande pour former l'historique ;
+4. contrôle la qualité de l'historique ;
+5. passe la demande à l'heure, la fusionne avec la température et calcule le taux d'utilisation ;
+6. écrit le CSV consolidé, puis l'enregistre dans une base SQL et une base NoSQL ;
+7. redessine les graphiques et affiche le résumé ;
+8. retourne le code de sortie 0, ou 1 en cas d'échec.
 
 ## 2. Configuration
 
@@ -40,6 +41,7 @@ Tout ce qui peut changer est regroupé dans `src/config.py`. Aucune autre partie
 | `DOSSIER_RAW`, `DOSSIER_PROCESSED`, `DOSSIER_LOGS` | `data/raw`, `data/processed`, `logs` | Emplacements des fichiers |
 | `SEUIL_VARIATION_MW` | 2 000 | Seuil des variations brusques |
 | `DOSSIER_CAPTURES` | `docs/captures` | Graphiques du README |
+| `KAFKA_SERVEURS`, `SUJET_DEMANDE`, `GROUPE_CONSOMMATEUR` | `localhost:9092` (dans `.env`), `hydro-quebec.demande`, `observatoire-hydro-quebec` | Collecte en flux ; sans `KAFKA_SERVEURS`, la publication est sautée |
 | `POSTGRES` | Hôte, port, base, utilisateur et mot de passe, lus dans `.env` | Connexion à PostgreSQL ; sans mot de passe, l'écriture SQL est sautée |
 | `MONGODB_URI`, `MONGODB_BASE` | Lus dans `.env` | Connexion à MongoDB ; sans adresse, l'écriture NoSQL est sautée |
 
@@ -310,7 +312,55 @@ docker exec -it observatoire-mongodb mongosh -u observatoire -p
 - Les tests MongoDB utilisent `mongomock`, une imitation de MongoDB en mémoire.
 - Les pannes des deux bases sont simulées avec `monkeypatch`.
 
-## 10. Graphiques
+## 10. Collecte en flux avec Kafka
+
+`src/flux/producteur.py` · `src/flux/consommateur.py`
+
+Hydro-Québec publie une nouvelle mesure toutes les 15 minutes : c'est un flux. En plus du traitement par lots (le CSV toutes les 6 heures), chaque mesure est publiée dans Kafka, puis lue par un consommateur indépendant.
+
+```
+pipeline ──► producteur ──► [ courtier Kafka · sujet hydro-quebec.demande ] ──► consommateur ──► MongoDB · demande_flux
+                                        ▲
+                                    Zookeeper
+```
+
+| Notion du cours | Dans le projet |
+|---|---|
+| Producteur | `diffuser_demande()`, appelé par le pipeline juste après la collecte de la demande |
+| Courtier (*broker*) et Zookeeper | Deux conteneurs de `docker-compose.yml`, images `confluentinc/cp-kafka:7.6.1` et `cp-zookeeper:7.6.1` |
+| Sujet (*topic*) | `hydro-quebec.demande`, créé automatiquement au premier message |
+| Message | Clé = date de la mesure ; valeur = JSON `{"date", "demande_mw", "source"}` |
+| Consommateur et groupe | `python mod_main.py consommer`, groupe `observatoire-hydro-quebec` |
+| Découplage | Le producteur ne sait pas qui lit ; le consommateur lit à son rythme, même si le pipeline est arrêté |
+
+| Fonction | Rôle |
+|---|---|
+| `creer_producteur(serveurs)` | Producteur avec clés texte, valeurs JSON et `acks="all"` (message confirmé par le courtier) |
+| `vers_messages(demande)` | Transforme le DataFrame en paires (clé, valeur) |
+| `publier_demande(demande, producteur, sujet)` | Envoie chaque mesure puis attend la confirmation (`flush()`) |
+| `diffuser_demande(demande, serveurs)` | Publie si `KAFKA_SERVEURS` est défini ; une panne de Kafka est journalisée en `ERROR` sans arrêter le pipeline |
+| `creer_consommateur(serveurs, sujet, groupe)` | Lit depuis le premier message non traité du groupe ; arrêt après 10 s sans message |
+| `consommer(consommateur, base, collection)` | Range chaque message dans MongoDB, puis confirme son offset |
+| `main()` | Code de sortie 0 ou 1, comme le pipeline |
+
+**Aucun message perdu, aucun doublon.** L'offset n'est confirmé (`commit()`) qu'après l'écriture dans MongoDB : si le consommateur s'arrête en cours de route, le message est relu au lancement suivant. Comme la date sert de clé et que l'écriture remplace le document de la même date, cette relecture ne crée pas de doublon. Le pipeline republie aussi les 48 heures disponibles à chaque exécution : même effet, même protection.
+
+### Essayer
+
+```powershell
+docker compose up -d                 # Zookeeper et Kafka démarrent avec les bases
+python mod_main.py                   # le pipeline publie la demande dans Kafka
+python mod_main.py consommer         # le consommateur lit le sujet et remplit MongoDB
+docker exec -it observatoire-kafka kafka-console-consumer --bootstrap-server localhost:9092 --topic hydro-quebec.demande --from-beginning --max-messages 3
+```
+
+La dernière commande affiche les trois premiers messages du sujet, directement depuis le conteneur.
+
+### Tests
+
+Le producteur et le consommateur reçoivent leurs objets Kafka en paramètre : les tests leur passent de faux objets qui gardent les messages en mémoire. On vérifie l'ordre des envois, la confirmation, l'absence de doublon à la relecture, la confirmation d'offset après chaque écriture et les pannes du courtier.
+
+## 11. Graphiques
 
 `src/graphiques.py`
 
@@ -339,7 +389,7 @@ git commit -m "Graphiques à jour"
 git push
 ```
 
-## 11. Journalisation
+## 12. Journalisation
 
 `src/journal.py` configure le logger racine une seule fois, au point d'entrée : un fichier `logs/pipeline.log` en UTF-8 et la console, avec le format :
 
@@ -356,7 +406,7 @@ git push
 
 Les créneaux vides d'Hydro-Québec sont un comportement normal de la source : ils sont journalisés en `INFO`, pour que les vrais avertissements ne se perdent pas.
 
-## 12. Tests
+## 13. Tests
 
 | Fichier | Tests | Ce qui est vérifié |
 |---|---|---|
@@ -371,21 +421,23 @@ Les créneaux vides d'Hydro-Québec sont un comportement normal de la source : i
 | `test_modele.py` | 5 | Valeurs par défaut, aller-retour JSON, capacité totale |
 | `test_persistance.py` | 13 | Création des tables, mise à jour sans doublon en SQL et en NoSQL, contraintes `CHECK`, transaction annulée, base non configurée, panne d'une base |
 | `test_pipeline.py` | 7 | Fichier de secours, absence de secours, codes de sortie, graphiques en panne, sérialisation des centrales |
+| `test_flux.py` | 14 | Messages et clés, confirmation, Kafka absent ou en panne, rangement dans MongoDB, relecture sans doublon, offsets, commandes de `mod_main.py` |
 | `test_graphiques.py` | 12 | Jours complets, heures de nuit, pente connue, trous, trois images créées, cas sans données |
 | `test_affichage.py` | 7 | Format des MW, barres, pointes, DataFrame vide |
 | `test_journal.py` | 2 | Fichier, niveau et message |
 | `test_donnees_reelles.py` | 6 | Vrai fichier figé : conformité, pas de trou, plage réaliste |
 | `test_integration.py` | 3 | Sources en direct, exclus par défaut |
-| **Total** | **134** | |
+| **Total** | **148** | |
 
 Les échantillons des tests unitaires reprennent des valeurs réelles, modifiées pour couvrir les cas limites. Le fichier `tests/donnees/demande_reelle.json` est une vraie réponse d'Hydro-Québec, figée pour que les tests restent reproductibles.
 
-## 13. Exploitation
+## 14. Exploitation
 
 | Tâche | Commande |
 |---|---|
 | Lancer le pipeline | `python mod_main.py` |
-| Démarrer les bases de données | `docker compose up -d` |
+| Démarrer les bases de données et Kafka | `docker compose up -d` |
+| Lire le flux Kafka et le ranger dans MongoDB | `python mod_main.py consommer` |
 | Interroger la base SQL | `python -m src.persistance` |
 | Redessiner les graphiques seulement | `python -m src.graphiques` |
 | Code de sortie | `$LASTEXITCODE` |

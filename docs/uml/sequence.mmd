@@ -6,10 +6,11 @@ sequenceDiagram
     participant S as stockage
     participant Q as qualite
     participant F as fusion
+    participant K as Kafka
     participant B as persistance
     participant G as graphiques
 
-    A->>P: python -m src.pipeline
+    A->>P: python mod_main.py
     loop Pour chaque source : demande, météo, centrales
         P->>C: télécharger()
         alt Collecte réussie
@@ -27,6 +28,7 @@ sequenceDiagram
         end
     end
     P->>S: lire tous les fichiers bruts de demande
+    P->>K: diffuser_demande() · une mesure par message
     P->>Q: controler_qualite(historique)
     Q-->>P: doublons retirés, trous et anomalies signalés
     P->>F: demande_par_heure() puis fusionner()

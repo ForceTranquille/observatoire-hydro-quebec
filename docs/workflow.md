@@ -42,11 +42,13 @@ flowchart TD
 
     C --> C1
     C7 -- non --> X([Fin : arrêt, code de sortie 1])
+    C6 --> K[(Kafka<br/>sujet hydro-quebec.demande)]
+    K -. consommateur .-> KM[(MongoDB<br/>demande_flux)]
     C6 --> D[Typage en DataFrame]
     D --> E[Contrôle de qualité<br/>doublons · trous · variations]
     E --> F[Consolidation<br/>moyenne horaire · fusion · taux]
     F --> G[(CSV consolidé<br/>data/processed)]
-    G --> H[(Base SQL)]
+    G --> H[(Base SQL<br/>PostgreSQL)]
     G --> I[(Base NoSQL<br/>MongoDB)]
     G --> J[Graphiques]
     J --> Z([Fin : code de sortie 0])
@@ -59,8 +61,9 @@ Image : [`workflow/workflow.png`](workflow/workflow.png)
 1. **Besoins.** Le domaine, la question de recherche et les données nécessaires sont fixés avant toute ligne de code ([besoins en données](besoins-donnees.md)).
 2. **Collecte, source par source.** Pour la source scrapée, le `robots.txt` est lu d'abord ; s'il refuse, aucune requête n'est envoyée vers la page. Sinon, une pause de 13, 15 ou 18 secondes, tirée au hasard, sépare les deux requêtes vers le même site. Les API sont appelées directement.
 3. **Zone brute.** Chaque réponse valide est sauvegardée telle quelle dans un fichier JSON daté.
-4. **Secours.** Si une source ne répond pas, ou répond mal, le pipeline reprend son dernier fichier brut. S'il n'en existe aucun, il s'arrête avec le code de sortie 1.
-5. **Transformation.** Typage en DataFrame, contrôle de qualité qui signale sans supprimer, puis consolidation des trois sources en un tableau horaire.
-6. **Chargement.** Le tableau est écrit en CSV, puis enregistré dans une base SQL et une base NoSQL ; les graphiques sont redessinés.
+4. **Flux.** Chaque mesure de demande est aussi publiée dans Kafka ; un consommateur indépendant la range dans MongoDB, à son rythme.
+5. **Secours.** Si une source ne répond pas, ou répond mal, le pipeline reprend son dernier fichier brut. S'il n'en existe aucun, il s'arrête avec le code de sortie 1.
+6. **Transformation.** Typage en DataFrame, contrôle de qualité qui signale sans supprimer, puis consolidation des trois sources en un tableau horaire.
+7. **Chargement.** Le tableau est écrit en CSV, puis enregistré dans une base SQL et une base NoSQL ; les graphiques sont redessinés.
 
-Le code suit ce schéma pas à pas : `src/pipeline.py`, fonction `executer()`. Les étapes suivantes du cours (Kafka, AWS, Airflow) viendront s'y brancher ; voir [le cours et le TP](cours-et-tp.md).
+Le code suit ce schéma pas à pas : `src/pipeline.py`, fonction `executer()`. Les étapes suivantes du cours (AWS, Airflow) viendront s'y brancher ; voir [le cours et le TP](cours-et-tp.md).

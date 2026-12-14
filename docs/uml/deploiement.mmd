@@ -9,10 +9,12 @@ flowchart LR
         CAP[("docs/captures<br/>PNG")]
         SQL[("«conteneur Docker»<br/>PostgreSQL 16")]
         MDB[("«conteneur Docker»<br/>MongoDB 7")]
+        KF["«conteneur Docker»<br/>Kafka + Zookeeper"]
         TS -- "python.exe mod_main.py" --> PY
         PY --> RAW & PROC & LOG & CAP
         PY -- ".env" --> SQL
         PY -- ".env" --> MDB
+        PY -- "localhost:9092" --> KF
     end
     subgraph Web["«nuage» Internet"]
         HQ["hydroquebec.com<br/>HTTPS · JSON"]
