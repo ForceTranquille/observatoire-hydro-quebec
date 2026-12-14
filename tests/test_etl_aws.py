@@ -18,7 +18,8 @@ from src.etl_aws import (
 )
 
 
-ENTREE, SORTIE = "observatoire-hydro-quebec-input", "observatoire-hydro-quebec-output"
+# Les mêmes noms que le module : ceux du .env sur un poste configuré, les valeurs par défaut en CI
+ENTREE, SORTIE = etl_aws.S3_ENTREE, etl_aws.S3_SORTIE
 
 
 @pytest.fixture
