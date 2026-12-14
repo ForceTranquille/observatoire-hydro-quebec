@@ -34,6 +34,18 @@ def lire_json(chemin):
         return json.load(fichier)
 
 
+def sauvegarder_csv(df, dossier, prefixe, moment=None):
+    """Écrit un DataFrame dans un fichier CSV daté et retourne son chemin."""
+    dossier = Path(dossier)
+    dossier.mkdir(parents=True, exist_ok=True)
+
+    chemin = dossier / f"{prefixe}_{formater_date_fichier(moment)}.csv"
+    df.to_csv(chemin, index=False, encoding="utf-8-sig")
+
+    log.info("Fichier enregistré : %s (%d lignes)", chemin.name, len(df))
+    return chemin
+
+
 if __name__ == "__main__":
     from src.collecte.api_demande import telecharger_demande
     from src.config import DOSSIER_RAW

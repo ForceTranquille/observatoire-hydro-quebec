@@ -18,7 +18,7 @@ PARAMS_METEO = {
     "latitude": 45.50,
     "longitude": -73.57,
     "hourly": "temperature_2m",
-    "past_days": 1,
+    "past_days": 7,
     "forecast_days": 1,
     "timezone": "America/Toronto",
 }
