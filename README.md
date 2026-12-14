@@ -9,10 +9,11 @@ La demande d'Hydro-Québec aux 15 minutes, la température heure par heure et la
 [![Python 3.12+](https://img.shields.io/badge/Python-3.12%2B-3776AB?logo=python&logoColor=white)](https://www.python.org)
 [![pandas 3](https://img.shields.io/badge/pandas-3-150458?logo=pandas&logoColor=white)](https://pandas.pydata.org)
 [![Beautiful Soup](https://img.shields.io/badge/scraping-Beautiful_Soup-4B8BBE)](https://www.crummy.com/software/BeautifulSoup/)
-[![Tests](https://img.shields.io/badge/tests-133-2EA44F?logo=pytest&logoColor=white)](#qualité)
+[![Tests](https://img.shields.io/badge/tests-134-2EA44F?logo=pytest&logoColor=white)](#qualité)
 [![Sources](https://img.shields.io/badge/sources-3_ouvertes-0B3D6B)](#les-trois-sources)
-[![SQL](https://img.shields.io/badge/SQL-SQLite-003B57?logo=sqlite&logoColor=white)](docs/guide-technique.md#9-persistance-sql-et-nosql)
-[![NoSQL](https://img.shields.io/badge/NoSQL-MongoDB-47A248?logo=mongodb&logoColor=white)](docs/guide-technique.md#9-persistance-sql-et-nosql)
+[![SQL](https://img.shields.io/badge/SQL-PostgreSQL_16-4169E1?logo=postgresql&logoColor=white)](docs/guide-technique.md#9-persistance-sql-et-nosql)
+[![NoSQL](https://img.shields.io/badge/NoSQL-MongoDB_7-47A248?logo=mongodb&logoColor=white)](docs/guide-technique.md#9-persistance-sql-et-nosql)
+[![Docker](https://img.shields.io/badge/Docker-Compose-2496ED?logo=docker&logoColor=white)](docker-compose.yml)
 [![UML](https://img.shields.io/badge/conception-6_diagrammes_UML-6A4CE2)](docs/conception.md)
 
 ![Profil horaire de la demande d'électricité au Québec, une courbe par jour complet : deux pointes par jour](docs/captures/profil-horaire.png)
@@ -76,7 +77,7 @@ Le processus a été décrit avant d'écrire le code, comme le demande l'énonc�
 | **Contrôle de qualité** | Retire les doublons, signale les trous dans la série et les variations brusques, sans supprimer aucune mesure. |
 | **Consolidation** | Passe la demande à l'heure, la fusionne avec la température, calcule le taux d'utilisation de la capacité et ajoute l'heure, le jour et le type de jour. |
 | **Chargement** | Écrit le tableau consolidé en CSV, lisible dans Excel avec les accents. |
-| **Persistance SQL et NoSQL** | Enregistre le tableau et les centrales dans SQLite (tables typées, contraintes) et dans MongoDB (documents JSON), sans jamais dupliquer une heure. |
+| **Persistance SQL et NoSQL** | Enregistre le tableau et les centrales dans PostgreSQL (tables typées, contraintes) et dans MongoDB (documents JSON), deux serveurs lancés dans Docker, sans jamais dupliquer une heure. |
 | **Graphiques** | Redessine les trois graphiques du README à partir du dernier tableau. Une erreur de tracé ne fait jamais échouer la collecte. |
 | **Résilience** | Si une source ne répond pas, le pipeline se rabat sur son dernier fichier brut et continue. |
 | **Automatisation** | Une seule commande, un code de sortie, un journal, et une exécution planifiée toutes les 6 heures. |
@@ -123,7 +124,7 @@ Un découpage ETL strict : chaque module a une seule responsabilité. La collect
 | **Extraction** | `collecte/api_demande.py`, `api_meteo.py`, `robots.py`, `scraping_centrales.py`, `erreurs.py` | Deux API JSON et un scraper. Toutes les pannes deviennent une seule `ErreurCollecte`. |
 | **Transformation** | `transformation.py`, `qualite.py`, `fusion.py` | JSON vers DataFrame typé, contrôle de qualité, passage à l'heure et fusion. |
 | **Chargement** | `stockage.py` | Zone brute JSON datée, tableau final en CSV. |
-| **Persistance** | `persistance.py` | SQLite et MongoDB, écritures idempotentes. |
+| **Persistance** | `persistance.py` | PostgreSQL et MongoDB, écritures idempotentes. |
 | **Modèle** | `modele.py` | La classe `Centrale`, un `NamedTuple` sérialisé en JSON et désérialisé à la lecture. |
 | **Orchestration** | `mod_main.py`, `pipeline.py`, `journal.py`, `config.py`, `affichage.py`, `graphiques.py` | Point d'entrée unique, journal, paramètres, résumé et graphiques. |
 
@@ -136,12 +137,14 @@ observatoire-hydro-quebec/
 │   ├── fusion.py            Passage à l'heure, fusion, taux d'utilisation
 │   ├── stockage.py          Zone brute JSON, CSV, dernier fichier
 │   ├── modele.py            Classe Centrale (NamedTuple), sérialisation
-│   ├── persistance.py       Base SQL (SQLite) et base NoSQL (MongoDB)
+│   ├── persistance.py       Base SQL (PostgreSQL) et base NoSQL (MongoDB)
 │   ├── graphiques.py        Graphiques redessinés à chaque collecte
 │   ├── pipeline.py          Point d'entrée unique
 │   └── config.py            URL, paramètres, chemins, seuil
 ├── tests/                   Un fichier de tests par module, et un vrai fichier figé
 ├── docs/                    Guide technique, conception UML, lien avec le cours, captures, exemple
+├── docker-compose.yml       PostgreSQL et MongoDB
+├── .env.example             Modèle de configuration, sans vrai mot de passe
 └── mod_main.py              Point d'entrée unique, aussi lancé par le Planificateur de tâches
 ```
 
@@ -205,8 +208,9 @@ La conception est documentée par six diagrammes UML, réunis avec leurs explica
 | **Fusion `inner` sur l'heure** | Seules les heures présentes des deux côtés sont gardées. Les prévisions météo et les heures sans demande sont écartées automatiquement. |
 | **Fuseau `America/Toronto` demandé à Open-Meteo** | Sans lui, les heures seraient en UTC, décalées de 5 heures, et la fusion serait fausse sans aucun message d'erreur. |
 | **CSV en `utf-8-sig`** | La marque d'ordre des octets fait qu'Excel affiche correctement les accents. |
-| **SQLite pour le relationnel** | Un simple fichier, inclus dans Python : aucun serveur à installer pour corriger le TP. Les contraintes `CHECK` refusent une demande négative ou une heure hors de 0 à 23. |
-| **MongoDB activé par une variable d'environnement** | Sans `MONGODB_URI`, l'écriture NoSQL est sautée et le pipeline tourne partout. Avec Docker, une commande suffit pour l'activer. |
+| **PostgreSQL et MongoDB dans Docker** | Deux vrais serveurs, lancés par un seul `docker compose up -d`, avec des volumes nommés pour garder les données. Les contraintes `CHECK` de PostgreSQL refusent une demande négative ou une heure hors de 0 à 23. |
+| **Identifiants dans un `.env` non versionné** | `config.py` et `docker-compose.yml` lisent le même fichier `.env`. Seul le modèle `.env.example`, sans vrai mot de passe, est dans le dépôt. |
+| **Une base absente ne bloque rien** | Sans configuration, l'écriture est sautée ; en panne, elle est journalisée en `ERROR`. Le CSV reste le livrable de référence. |
 | **La date comme clé, en SQL comme en NoSQL** | Relancer le pipeline met une heure à jour au lieu de la dupliquer : la persistance est idempotente. |
 | **Un seul point d'entrée et un code de sortie** | `python mod_main.py` renvoie 0 ou 1 : le Planificateur de tâches, et plus tard une chaîne CI, savent si l'exécution a réussi. |
 | **Le Planificateur de tâches Windows plutôt qu'un service en ligne** | Les identifiants du Learner Lab AWS expirent après chaque session. La collecte reste locale et continue ; la publication vers le nuage se fera pendant les sessions. |
@@ -227,14 +231,14 @@ La conception est documentée par six diagrammes UML, réunis avec leurs explica
 
 | | |
 |---|---|
-| **Tests unitaires** | 124 tests `pytest`, un fichier par module. Les réponses HTTP sont simulées avec `monkeypatch`, MongoDB avec `mongomock` : aucun test n'a besoin d'Internet ni d'un serveur. |
+| **Tests unitaires** | 125 tests `pytest`, un fichier par module. Les réponses HTTP sont simulées avec `monkeypatch`, MongoDB avec `mongomock`. Les tests PostgreSQL utilisent le vrai serveur de Docker, dans un schéma temporaire supprimé après chaque test. |
 | **Données réelles figées** | 6 tests sur une vraie réponse d'Hydro-Québec, versionnée dans `tests/donnees/` pour rester reproductible. |
 | **Intégration** | 3 tests sur les sources en direct, marqués `integration` et exclus par défaut. |
 | **Cas réels** | Chaque difficulté observée a son test : l'espace insécable de Wikipédia, la chute du 11 décembre, le trou de 36 heures, une source en panne avec et sans fichier de secours, un graphique qui plante. |
 | **Résilience** | Code de sortie 0 ou 1, journal à quatre niveaux, repli sur le dernier fichier brut quand une source ne répond pas. |
 
 ```powershell
-pytest -q                                        # 130 tests, sans Internet
+pytest -q                                        # 131 tests, sans Internet (6 demandent PostgreSQL)
 pytest -q -m integration                         # 3 tests, sources en direct
 ```
 
@@ -253,15 +257,17 @@ pip install -r requirements.txt
 python mod_main.py
 ```
 
-**Avec MongoDB** (facultatif, Docker Desktop requis) :
+**Bases de données** (Docker Desktop requis) :
 
 ```powershell
-docker run -d --name mongo-observatoire -p 27017:27017 mongo:7
-$env:MONGODB_URI = "mongodb://localhost:27017"
+Copy-Item .env.example .env      # puis remplacer les deux mots de passe dans .env
+docker compose up -d             # PostgreSQL et MongoDB
 python mod_main.py
 ```
 
-Le pipeline collecte les trois sources, contrôle la qualité, consolide, écrit le CSV dans `data/processed/`, l'enregistre dans SQLite (et MongoDB si configuré), redessine les graphiques et affiche un résumé :
+Sans Docker, le pipeline tourne quand même : il écrit le CSV et signale dans le journal que les bases sont sautées.
+
+Le pipeline collecte les trois sources, contrôle la qualité, consolide, écrit le CSV dans `data/processed/`, l'enregistre dans PostgreSQL et MongoDB, redessine les graphiques et affiche un résumé :
 
 ![Exécution du pipeline dans PowerShell : collecte, contrôle de qualité, consolidation et profil horaire](docs/captures/pipeline-terminal.png)
 
@@ -317,11 +323,11 @@ Le livrable du pipeline est un tableau horaire consolidé. Un exemple réel est 
 - [x] Pipeline unique, résilient, journalisé, planifié
 - [x] Graphiques redessinés à chaque collecte
 - [x] Modèle objet (`Centrale`), sérialisation JSON, point d'entrée `mod_main.py`
-- [x] Persistance dans une base SQL (SQLite) et une base NoSQL (MongoDB)
-- [x] 133 tests sur trois niveaux, conception UML
+- [x] Persistance dans PostgreSQL et MongoDB, lancés avec Docker Compose
+- [x] 134 tests sur trois niveaux, conception UML
 - [x] Documents de l'énoncé : workflow, besoins en données, approche 2, éthique
 - [x] Pauses aléatoires de 13, 15 ou 18 s entre deux requêtes vers le même site
-- [ ] Conteneurisation avec Docker (`Dockerfile`, `docker-compose.yml`)
+- [ ] Conteneurisation du pipeline (`Dockerfile`)
 - [ ] Chaîne d'intégration continue avec GitHub Actions
 - [ ] ETL sur AWS : S3 en entrée, crawler Glue, requêtes Athena, S3 en sortie
 - [ ] Collecte en flux avec Kafka : producteur, sujet, consommateur

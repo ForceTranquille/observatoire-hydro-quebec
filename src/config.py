@@ -1,6 +1,8 @@
 import os
 from pathlib import Path
 
+from dotenv import load_dotenv
+
 # Source 1 : demande d'électricité (Hydro-Québec, données ouvertes)
 URL_DEMANDE = "https://www.hydroquebec.com/data/documents-donnees/donnees-ouvertes/json/demande.json"
 
@@ -14,13 +16,22 @@ DOSSIER_PROCESSED = RACINE / "data" / "processed"
 DOSSIER_LOGS = RACINE / "logs"
 DOSSIER_CAPTURES = RACINE / "docs" / "captures"
 
-# Persistance relationnelle (SQL) : une base SQLite, un simple fichier, sans serveur
-FICHIER_SQLITE = RACINE / "data" / "observatoire.db"
+# Paramètres des bases de données : lus dans le fichier .env (jamais versionné),
+# ou dans les variables d'environnement. Modèle à copier : .env.example
+load_dotenv(RACINE / ".env")
 
-# Persistance NoSQL (MongoDB) : l'adresse vient d'une variable d'environnement.
-# Sans elle, l'écriture dans MongoDB est simplement sautée.
+# Persistance SQL : PostgreSQL, lancé dans Docker (docker-compose.yml)
+POSTGRES = {
+    "host": os.environ.get("POSTGRES_HOST", "localhost"),
+    "port": int(os.environ.get("POSTGRES_PORT", "5432")),
+    "dbname": os.environ.get("POSTGRES_DB", "observatoire_hydro_quebec"),
+    "user": os.environ.get("POSTGRES_USER", "observatoire"),
+    "password": os.environ.get("POSTGRES_PASSWORD"),
+}
+
+# Persistance NoSQL : MongoDB, lancé dans Docker (docker-compose.yml)
 MONGODB_URI = os.environ.get("MONGODB_URI")
-MONGODB_BASE = "observatoire_hydro_quebec"
+MONGODB_BASE = os.environ.get("MONGODB_BASE", "observatoire_hydro_quebec")
 
 # Source 3 : météo horaire de Montréal (Open-Meteo, licence CC BY 4.0)
 URL_METEO = "https://api.open-meteo.com/v1/forecast"

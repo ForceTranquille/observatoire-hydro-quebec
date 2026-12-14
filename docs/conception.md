@@ -29,7 +29,7 @@ flowchart LR
 
     OUT[("Chargement<br/>data/processed<br/>CSV consolidé")]
     GR[["Graphiques<br/>docs/captures"]]
-    SQL[("SQL<br/>SQLite")]
+    SQL[("SQL<br/>PostgreSQL")]
     NOSQL[("NoSQL<br/>MongoDB")]
 
     HQ --> RAW
@@ -212,12 +212,12 @@ classDiagram
     class persistance {
         «module»
         +vers_enregistrements(df) list
-        +connecter_sql(chemin) Connection
-        +enregistrer_sql(df, centrales, chemin) int
-        +lire_sql(requete, chemin, parametres) DataFrame
+        +connecter_sql(parametres) Connection
+        +enregistrer_sql(df, centrales, parametres) int
+        +lire_sql(requete, parametres_requete, parametres) DataFrame
         +connecter_mongodb(uri, base) Database
         +enregistrer_nosql(df, centrales, base) int
-        +persister(df, centrales, chemin_sql, base_nosql)
+        +persister(df, centrales, parametres_sql, base_nosql)
     }
     class pipeline {
         «point d'entrée»
@@ -289,7 +289,7 @@ sequenceDiagram
     F-->>P: tableau horaire consolidé
     P->>S: sauvegarder_csv()
     P->>B: persister(tableau, centrales)
-    Note over B: SQLite toujours, MongoDB si MONGODB_URI est défini
+    Note over B: PostgreSQL et MongoDB dans Docker · une base absente est sautée
     P->>G: generer_graphiques(tableau)
     alt Graphiques réussis
         G-->>P: 3 images PNG dans docs/captures
@@ -334,16 +334,17 @@ flowchart LR
     subgraph PC["«appareil» Poste Windows"]
         direction TB
         TS["«service» Planificateur de tâches<br/>toutes les 6 heures"]
-        PY["«environnement» Python .venv<br/>src.pipeline"]
+        PY["«environnement» Python .venv<br/>mod_main.py"]
         RAW[("data/raw<br/>JSON")]
         PROC[("data/processed<br/>CSV")]
         LOG[("logs/pipeline.log")]
         CAP[("docs/captures<br/>PNG")]
-        SQL[("data/observatoire.db<br/>SQLite")]
-        MDB[("«conteneur Docker»<br/>MongoDB")]
+        SQL[("«conteneur Docker»<br/>PostgreSQL 16")]
+        MDB[("«conteneur Docker»<br/>MongoDB 7")]
         TS -- "python.exe mod_main.py" --> PY
-        PY --> RAW & PROC & LOG & CAP & SQL
-        PY -- "MONGODB_URI" --> MDB
+        PY --> RAW & PROC & LOG & CAP
+        PY -- ".env" --> SQL
+        PY -- ".env" --> MDB
     end
     subgraph Web["«nuage» Internet"]
         HQ["hydroquebec.com<br/>HTTPS · JSON"]

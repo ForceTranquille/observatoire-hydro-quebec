@@ -2,16 +2,17 @@ flowchart LR
     subgraph PC["«appareil» Poste Windows"]
         direction TB
         TS["«service» Planificateur de tâches<br/>toutes les 6 heures"]
-        PY["«environnement» Python .venv<br/>src.pipeline"]
+        PY["«environnement» Python .venv<br/>mod_main.py"]
         RAW[("data/raw<br/>JSON")]
         PROC[("data/processed<br/>CSV")]
         LOG[("logs/pipeline.log")]
         CAP[("docs/captures<br/>PNG")]
-        SQL[("data/observatoire.db<br/>SQLite")]
-        MDB[("«conteneur Docker»<br/>MongoDB")]
+        SQL[("«conteneur Docker»<br/>PostgreSQL 16")]
+        MDB[("«conteneur Docker»<br/>MongoDB 7")]
         TS -- "python.exe mod_main.py" --> PY
-        PY --> RAW & PROC & LOG & CAP & SQL
-        PY -- "MONGODB_URI" --> MDB
+        PY --> RAW & PROC & LOG & CAP
+        PY -- ".env" --> SQL
+        PY -- ".env" --> MDB
     end
     subgraph Web["«nuage» Internet"]
         HQ["hydroquebec.com<br/>HTTPS · JSON"]

@@ -66,7 +66,7 @@ def executer():
     final = enrichir(ajouter_taux_utilisation(fusionner(demande_par_heure(demande), meteo), capacite))
     chemin = sauvegarder_csv(final, DOSSIER_PROCESSED, "observatoire")
 
-    # 4. Persistance dans une base SQL (SQLite) et une base NoSQL (MongoDB)
+    # 4. Persistance dans une base SQL (PostgreSQL) et une base NoSQL (MongoDB)
     persister(final, centrales)
 
     log.info("===== Pipeline terminé : %d heures dans %s =====", len(final), chemin.name)

@@ -41,7 +41,7 @@ Ce document reprend, séance par séance, les notions vues en classe dans le cou
 | Docstrings et refactorisation | Chaque fonction a sa docstring ; le code a été remanié plusieurs fois, les tests servant de filet | ✅ |
 | `__name__` vaut `'__main__'` quand le module est lancé directement | `mod_main.py` et plusieurs modules ont un bloc `if __name__ == "__main__":` pour être testés à la main | ✅ |
 | Consolidation : plusieurs types de sources (fichiers, JSON, BDR, NoSQL, API REST, scraping, streaming) vers un DataFrame | `fusion.py` consolide deux API et un scraping en un seul DataFrame horaire | ✅ |
-| Bases de données relationnelles (BDR) et NoSQL | `persistance.py` enregistre le tableau dans SQLite (tables, clés primaires, contraintes) et dans MongoDB (documents JSON) | ✅ |
+| Bases de données relationnelles (BDR) et NoSQL | `persistance.py` enregistre le tableau dans PostgreSQL (tables, clés primaires, contraintes) et dans MongoDB (documents JSON), deux serveurs lancés avec `docker-compose.yml` | ✅ |
 | Proposition de projet sur une page | Résumée dans la section [Pourquoi ce projet](../README.md#pourquoi-ce-projet) | ✅ |
 
 ## 22 octobre : séquences et collections
@@ -95,7 +95,8 @@ Ce document reprend, séance par séance, les notions vues en classe dans le cou
 | Proxies aléatoires pour éviter les bannissements | Pas utilisés, par choix : Wikipédia autorise la collecte, et masquer l'origine des requêtes irait contre l'éthique. Le robot reste identifiable | ✅ |
 | Vérifier si la page est en HTML ou générée en JavaScript (sinon Selenium) | Le tableau est présent dans le HTML ; s'il disparaissait, `trouver_tableau_centrales()` lèverait une erreur claire | ✅ |
 | `NamedTuple` | `Centrale` | ✅ |
-| Serveur, machine virtuelle, conteneur ; image, conteneur, `Dockerfile`, `docker-compose.yml` | Conteneurisation du pipeline | 🔜 |
+| Image, conteneur, `docker-compose.yml` | PostgreSQL et MongoDB tournent dans des conteneurs, décrits dans `docker-compose.yml` avec des volumes nommés | ✅ |
+| Serveur, machine virtuelle, conteneur ; `Dockerfile` | Conteneurisation du pipeline lui-même | 🔜 |
 
 ## 26 novembre et 3 décembre : Kafka et AWS
 

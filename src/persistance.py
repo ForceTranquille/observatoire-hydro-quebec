@@ -1,54 +1,75 @@
 """Persistance du tableau consolidé et des centrales dans deux types de bases.
 
-- SQL (relationnel) : SQLite, un schéma fixe avec des types, des clés primaires et des contraintes.
+- SQL (relationnel) : PostgreSQL, un schéma fixe avec des types, des clés primaires et des contraintes.
 - NoSQL (document) : MongoDB, une collection de documents JSON, un document par heure ou par centrale.
 
-La même donnée est écrite des deux côtés. Chaque exécution met les lignes à jour au lieu de les
-dupliquer : la date sert de clé, en SQL comme en NoSQL.
+Les deux serveurs tournent dans Docker (docker-compose.yml). La même donnée est écrite des deux
+côtés, et chaque exécution met les lignes à jour au lieu de les dupliquer : la date sert de clé.
 """
 
 import logging
-import sqlite3
-from contextlib import closing
-from pathlib import Path
 
 import pandas as pd
+import psycopg
 from pymongo import MongoClient
 from pymongo.errors import PyMongoError
 
-from src.config import FICHIER_SQLITE, MONGODB_BASE, MONGODB_URI
+from src.config import MONGODB_BASE, MONGODB_URI, POSTGRES
 
 
 log = logging.getLogger(__name__)
 
-FORMAT_DATE = "%Y-%m-%d %H:%M:%S"
+DELAI_CONNEXION_SECONDES = 5
 
 COLONNES_HORAIRES = [
     "date", "demande_mw", "nb_mesures", "anomalie", "temperature_c",
     "taux_utilisation_pct", "heure", "jour_semaine", "type_jour",
 ]
 
-SCHEMA_SQL = """
-CREATE TABLE IF NOT EXISTS demande_horaire (
-    date                 TEXT    PRIMARY KEY,
-    demande_mw           INTEGER NOT NULL CHECK (demande_mw > 0),
-    nb_mesures           INTEGER NOT NULL CHECK (nb_mesures BETWEEN 1 AND 4),
-    anomalie             INTEGER NOT NULL CHECK (anomalie IN (0, 1)),
-    temperature_c        REAL,
-    taux_utilisation_pct REAL,
-    heure                INTEGER NOT NULL CHECK (heure BETWEEN 0 AND 23),
-    jour_semaine         TEXT    NOT NULL,
-    type_jour            TEXT    NOT NULL CHECK (type_jour IN ('semaine', 'fin de semaine'))
-);
+SCHEMA_SQL = [
+    """
+    CREATE TABLE IF NOT EXISTS demande_horaire (
+        date                 TIMESTAMP        PRIMARY KEY,
+        demande_mw           INTEGER          NOT NULL CHECK (demande_mw > 0),
+        nb_mesures           SMALLINT         NOT NULL CHECK (nb_mesures BETWEEN 1 AND 4),
+        anomalie             BOOLEAN          NOT NULL,
+        temperature_c        DOUBLE PRECISION,
+        taux_utilisation_pct DOUBLE PRECISION,
+        heure                SMALLINT         NOT NULL CHECK (heure BETWEEN 0 AND 23),
+        jour_semaine         TEXT             NOT NULL,
+        type_jour            TEXT             NOT NULL CHECK (type_jour IN ('semaine', 'fin de semaine'))
+    )
+    """,
+    """
+    CREATE TABLE IF NOT EXISTS centrales (
+        id              INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+        nom             TEXT             NOT NULL,
+        puissance_mw    DOUBLE PRECISION NOT NULL CHECK (puissance_mw > 0),
+        type            TEXT,
+        mise_en_service TEXT,
+        region          TEXT
+    )
+    """,
+]
 
-CREATE TABLE IF NOT EXISTS centrales (
-    id              INTEGER PRIMARY KEY AUTOINCREMENT,
-    nom             TEXT    NOT NULL,
-    puissance_mw    REAL    NOT NULL CHECK (puissance_mw > 0),
-    type            TEXT,
-    mise_en_service TEXT,
-    region          TEXT
-);
+INSERTION_HEURE = """
+    INSERT INTO demande_horaire VALUES (
+        %(date)s, %(demande_mw)s, %(nb_mesures)s, %(anomalie)s, %(temperature_c)s,
+        %(taux_utilisation_pct)s, %(heure)s, %(jour_semaine)s, %(type_jour)s)
+    ON CONFLICT (date) DO UPDATE SET
+        demande_mw = EXCLUDED.demande_mw,
+        nb_mesures = EXCLUDED.nb_mesures,
+        anomalie = EXCLUDED.anomalie,
+        temperature_c = EXCLUDED.temperature_c,
+        taux_utilisation_pct = EXCLUDED.taux_utilisation_pct,
+        heure = EXCLUDED.heure,
+        jour_semaine = EXCLUDED.jour_semaine,
+        type_jour = EXCLUDED.type_jour
+"""
+
+INSERTION_CENTRALE = """
+    INSERT INTO centrales (nom, puissance_mw, type, mise_en_service, region)
+    VALUES (%(nom)s, %(puissance_mw)s, %(type)s, %(mise_en_service)s, %(region)s)
 """
 
 
@@ -60,7 +81,7 @@ def vers_enregistrements(df):
         temperature = ligne["temperature_c"]
         taux = ligne["taux_utilisation_pct"]
         enregistrements.append({
-            "date": pd.Timestamp(ligne["date"]).strftime(FORMAT_DATE),
+            "date": pd.Timestamp(ligne["date"]).to_pydatetime(),
             "demande_mw": int(ligne["demande_mw"]),
             "nb_mesures": int(ligne["nb_mesures"]),
             "anomalie": bool(ligne["anomalie"]),
@@ -74,63 +95,47 @@ def vers_enregistrements(df):
     return enregistrements
 
 
-# --- SQL ---
+# --- SQL : PostgreSQL ---
 
-def connecter_sql(chemin=FICHIER_SQLITE):
-    """Ouvre la base SQLite et crée les tables si elles n'existent pas encore."""
-    chemin = Path(chemin)
-    chemin.parent.mkdir(parents=True, exist_ok=True)
+def connecter_sql(parametres=POSTGRES):
+    """Ouvre une connexion à PostgreSQL et crée les tables si elles n'existent pas encore."""
+    connexion = psycopg.connect(**parametres, connect_timeout=DELAI_CONNEXION_SECONDES)
 
-    connexion = sqlite3.connect(chemin)
-    connexion.executescript(SCHEMA_SQL)
+    with connexion.transaction():
+        for instruction in SCHEMA_SQL:
+            connexion.execute(instruction)
+
     return connexion
 
 
-def enregistrer_sql(df, centrales, chemin=FICHIER_SQLITE):
-    """Écrit les heures (mises à jour si elles existent déjà) et remplace la liste des centrales."""
-    heures = [{**e, "anomalie": int(e["anomalie"])} for e in vers_enregistrements(df)]
+def enregistrer_sql(df, centrales, parametres=POSTGRES):
+    """Écrit les heures (mises à jour si elles existent déjà) et remplace la liste des centrales.
 
-    with closing(connecter_sql(chemin)) as connexion:
-        with connexion:  # une seule transaction : tout est écrit, ou rien
-            connexion.executemany(
-                """
-                INSERT INTO demande_horaire VALUES (
-                    :date, :demande_mw, :nb_mesures, :anomalie, :temperature_c,
-                    :taux_utilisation_pct, :heure, :jour_semaine, :type_jour)
-                ON CONFLICT (date) DO UPDATE SET
-                    demande_mw = excluded.demande_mw,
-                    nb_mesures = excluded.nb_mesures,
-                    anomalie = excluded.anomalie,
-                    temperature_c = excluded.temperature_c,
-                    taux_utilisation_pct = excluded.taux_utilisation_pct,
-                    heure = excluded.heure,
-                    jour_semaine = excluded.jour_semaine,
-                    type_jour = excluded.type_jour
-                """,
-                heures,
-            )
+    Tout passe dans une seule transaction : si une ligne viole une contrainte, rien n'est écrit.
+    """
+    heures = vers_enregistrements(df)
+
+    with connecter_sql(parametres) as connexion:
+        with connexion.transaction(), connexion.cursor() as curseur:
+            curseur.executemany(INSERTION_HEURE, heures)
 
             # Les centrales sont un instantané de la page : on remplace la liste entière
-            connexion.execute("DELETE FROM centrales")
-            connexion.executemany(
-                """
-                INSERT INTO centrales (nom, puissance_mw, type, mise_en_service, region)
-                VALUES (:nom, :puissance_mw, :type, :mise_en_service, :region)
-                """,
-                [centrale.vers_dict() for centrale in centrales],
-            )
+            curseur.execute("DELETE FROM centrales")
+            curseur.executemany(INSERTION_CENTRALE, [centrale.vers_dict() for centrale in centrales])
 
-    log.info("SQL : %d heures et %d centrales enregistrées dans %s", len(heures), len(centrales), Path(chemin).name)
+    log.info("SQL : %d heures et %d centrales enregistrées dans PostgreSQL", len(heures), len(centrales))
     return len(heures)
 
 
-def lire_sql(requete, chemin=FICHIER_SQLITE, parametres=()):
+def lire_sql(requete, parametres_requete=None, parametres=POSTGRES):
     """Exécute une requête SELECT et retourne le résultat dans un DataFrame."""
-    with closing(connecter_sql(chemin)) as connexion:
-        return pd.read_sql_query(requete, connexion, params=parametres)
+    with connecter_sql(parametres) as connexion, connexion.cursor() as curseur:
+        curseur.execute(requete, parametres_requete)
+        colonnes = [colonne.name for colonne in curseur.description]
+        return pd.DataFrame(curseur.fetchall(), columns=colonnes)
 
 
-# --- NoSQL ---
+# --- NoSQL : MongoDB ---
 
 def connecter_mongodb(uri=MONGODB_URI, base=MONGODB_BASE):
     """Retourne la base MongoDB, ou None si aucune adresse n'est configurée."""
@@ -138,7 +143,7 @@ def connecter_mongodb(uri=MONGODB_URI, base=MONGODB_BASE):
         log.info("NoSQL : MONGODB_URI n'est pas défini, écriture dans MongoDB sautée")
         return None
 
-    client = MongoClient(uri, serverSelectionTimeoutMS=5000)
+    client = MongoClient(uri, serverSelectionTimeoutMS=DELAI_CONNEXION_SECONDES * 1000)
     return client[base]
 
 
@@ -148,7 +153,7 @@ def enregistrer_nosql(df, centrales, base):
 
     # upsert : remplace le document de cette heure s'il existe, sinon le crée
     for enregistrement in enregistrements:
-        document = {"_id": enregistrement["date"], **enregistrement}
+        document = {"_id": enregistrement["date"].isoformat(), **enregistrement}
         base["demande_horaire"].replace_one({"_id": document["_id"]}, document, upsert=True)
 
     base["centrales"].delete_many({})
@@ -159,16 +164,21 @@ def enregistrer_nosql(df, centrales, base):
     return len(enregistrements)
 
 
-def persister(df, centrales, chemin_sql=FICHIER_SQLITE, base_nosql=None):
-    """Enregistre dans SQLite, puis dans MongoDB si une base est configurée.
+# --- Les deux bases ---
 
-    Les erreurs de base de données sont journalisées sans arrêter le pipeline :
-    le CSV, déjà écrit, reste le livrable de référence.
+def persister(df, centrales, parametres_sql=POSTGRES, base_nosql=None):
+    """Enregistre dans PostgreSQL et dans MongoDB.
+
+    Une base non configurée est sautée ; une base en panne est journalisée en ERROR
+    sans arrêter le pipeline ni empêcher l'autre : le CSV, déjà écrit, reste le livrable de référence.
     """
-    try:
-        enregistrer_sql(df, centrales, chemin_sql)
-    except sqlite3.Error:
-        log.exception("SQL : enregistrement impossible")
+    if not parametres_sql.get("password"):
+        log.info("SQL : POSTGRES_PASSWORD n'est pas défini, écriture dans PostgreSQL sautée")
+    else:
+        try:
+            enregistrer_sql(df, centrales, parametres_sql)
+        except psycopg.Error as erreur:
+            log.error("SQL : enregistrement impossible (%s)", erreur)
 
     base = base_nosql
     try:

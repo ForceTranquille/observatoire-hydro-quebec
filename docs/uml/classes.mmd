@@ -77,12 +77,12 @@ classDiagram
     class persistance {
         «module»
         +vers_enregistrements(df) list
-        +connecter_sql(chemin) Connection
-        +enregistrer_sql(df, centrales, chemin) int
-        +lire_sql(requete, chemin, parametres) DataFrame
+        +connecter_sql(parametres) Connection
+        +enregistrer_sql(df, centrales, parametres) int
+        +lire_sql(requete, parametres_requete, parametres) DataFrame
         +connecter_mongodb(uri, base) Database
         +enregistrer_nosql(df, centrales, base) int
-        +persister(df, centrales, chemin_sql, base_nosql)
+        +persister(df, centrales, parametres_sql, base_nosql)
     }
     class pipeline {
         «point d'entrée»

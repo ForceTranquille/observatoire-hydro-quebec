@@ -2,6 +2,8 @@ requests
 beautifulsoup4
 pandas
 matplotlib
+psycopg[binary]
 pymongo
+python-dotenv
 pytest
 mongomock

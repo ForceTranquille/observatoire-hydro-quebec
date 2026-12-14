@@ -10,7 +10,7 @@ Le pipeline suit le découpage ETL :
 EXTRACTION            ZONE BRUTE           TRANSFORMATION                         CHARGEMENT
 ─────────────         ──────────           ──────────────────────────────────    ──────────
 API demande    ─┐                                                                  ┌─► data/processed/*.csv
-API météo      ─┼──►  data/raw/*.json  ──► typage ─► qualité ─► consolidation ──┼─► SQL : data/observatoire.db
+API météo      ─┼──►  data/raw/*.json  ──► typage ─► qualité ─► consolidation ──┼─► SQL : PostgreSQL
 Scraping       ─┘                                                                  └─► NoSQL : MongoDB
 centrales
 ```
@@ -40,9 +40,8 @@ Tout ce qui peut changer est regroupé dans `src/config.py`. Aucune autre partie
 | `DOSSIER_RAW`, `DOSSIER_PROCESSED`, `DOSSIER_LOGS` | `data/raw`, `data/processed`, `logs` | Emplacements des fichiers |
 | `SEUIL_VARIATION_MW` | 2 000 | Seuil des variations brusques |
 | `DOSSIER_CAPTURES` | `docs/captures` | Graphiques du README |
-| `FICHIER_SQLITE` | `data/observatoire.db` | Base SQL |
-| `MONGODB_URI` | Lu dans la variable d'environnement du même nom | Adresse de MongoDB ; absente, l'écriture NoSQL est sautée |
-| `MONGODB_BASE` | `observatoire_hydro_quebec` | Nom de la base MongoDB |
+| `POSTGRES` | Hôte, port, base, utilisateur et mot de passe, lus dans `.env` | Connexion à PostgreSQL ; sans mot de passe, l'écriture SQL est sautée |
+| `MONGODB_URI`, `MONGODB_BASE` | Lus dans `.env` | Connexion à MongoDB ; sans adresse, l'écriture NoSQL est sautée |
 
 ## 3. Extraction
 
@@ -251,39 +250,45 @@ Seule `ErreurCollecte` est rattrapée. Une erreur de programmation n'est pas mas
 
 ## 9. Persistance SQL et NoSQL
 
-`src/persistance.py`
+`src/persistance.py` · `docker-compose.yml` · `.env.example`
 
-Après le CSV, le tableau horaire et les centrales sont enregistrés dans deux bases, pour montrer les deux grandes familles :
+Après le CSV, le tableau horaire et les centrales sont enregistrés dans deux bases, pour montrer les deux grandes familles. Les deux serveurs tournent dans Docker.
 
 | | SQL (relationnel) | NoSQL (document) |
 |---|---|---|
-| Moteur | SQLite, un simple fichier, inclus dans Python | MongoDB, un serveur, lancé dans Docker |
-| Forme | Tables `demande_horaire` et `centrales`, colonnes typées | Collections `demande_horaire` et `centrales`, documents JSON |
-| Clé | `date` en clé primaire | `_id` = la date |
-| Règles | Contraintes `CHECK` : demande positive, heure de 0 à 23, 1 à 4 mesures | Aucun schéma imposé : la validation reste dans le code |
+| Moteur | PostgreSQL 16, image `postgres:16.6-alpine` | MongoDB 7, image `mongo:7.0.15` |
+| Pilote Python | `psycopg` 3 | `pymongo` |
+| Forme | Tables `demande_horaire` et `centrales`, colonnes typées (`TIMESTAMP`, `BOOLEAN`, `SMALLINT`…) | Collections `demande_horaire` et `centrales`, documents JSON |
+| Clé | `date` en clé primaire ; `id` auto-incrémenté pour les centrales | `_id` = la date au format ISO |
+| Règles | Contraintes `CHECK` : demande positive, heure de 0 à 23, 1 à 4 mesures, type de jour connu | Aucun schéma imposé : la validation reste dans le code |
 | Mise à jour | `INSERT … ON CONFLICT (date) DO UPDATE` | `replace_one(…, upsert=True)` |
 
 Les deux écritures sont **idempotentes** : relancer le pipeline met les heures à jour au lieu de les dupliquer. Les centrales, un instantané de la page, sont remplacées en entier à chaque exécution.
 
 | Fonction | Rôle |
 |---|---|
-| `vers_enregistrements(df)` | Convertit le DataFrame en dictionnaires aux types Python simples (date en texte, `None` pour une température manquante) |
-| `connecter_sql(chemin)` | Ouvre la base SQLite et crée les tables au besoin |
-| `enregistrer_sql(df, centrales, chemin)` | Écrit tout dans **une seule transaction** : si une ligne viole une contrainte, rien n'est écrit |
-| `lire_sql(requete, chemin, parametres)` | Exécute un `SELECT` paramétré et retourne un DataFrame |
+| `vers_enregistrements(df)` | Convertit le DataFrame en dictionnaires aux types Python simples (`datetime`, `int`, `None` pour une température manquante) |
+| `connecter_sql(parametres)` | Ouvre une connexion PostgreSQL (délai de 5 s) et crée les tables au besoin |
+| `enregistrer_sql(df, centrales, parametres)` | Écrit tout dans **une seule transaction** : si une ligne viole une contrainte, rien n'est écrit |
+| `lire_sql(requete, parametres_requete, parametres)` | Exécute un `SELECT` paramétré (`%s`) et retourne un DataFrame |
 | `connecter_mongodb(uri, base)` | Retourne la base MongoDB, ou `None` si `MONGODB_URI` n'est pas défini |
 | `enregistrer_nosql(df, centrales, base)` | Un document par heure, remplacé s'il existe déjà |
-| `persister(df, centrales, …)` | Écrit dans les deux bases ; une panne de l'une est journalisée en `ERROR` sans arrêter le pipeline ni empêcher l'autre |
+| `persister(df, centrales, …)` | Écrit dans les deux bases. Une base non configurée est sautée (`INFO`) ; une base en panne est journalisée en `ERROR` sans arrêter le pipeline ni empêcher l'autre |
 
-Lancer MongoDB dans Docker, puis indiquer son adresse au pipeline :
+### Lancer les bases
 
 ```powershell
-docker run -d --name mongo-observatoire -p 27017:27017 mongo:7
-$env:MONGODB_URI = "mongodb://localhost:27017"
+Copy-Item .env.example .env      # puis remplacer les deux mots de passe dans .env
+docker compose up -d             # démarre PostgreSQL et MongoDB
+docker compose ps                # les deux services doivent être « healthy »
 python mod_main.py
 ```
 
-Exemple de requête SQL sur les données réelles, celle de `python -m src.persistance` :
+Les identifiants ne sont écrits nulle part dans le code : `config.py` les lit dans le fichier `.env` avec `python-dotenv`, et `docker-compose.yml` lit le même fichier. Seul le modèle `.env.example`, sans vrai mot de passe, est versionné. Les données survivent à un `docker compose down` grâce aux volumes nommés.
+
+### Interroger les bases
+
+La requête de `python -m src.persistance`, sur les données réelles :
 
 ```sql
 SELECT jour_semaine, ROUND(AVG(demande_mw)) AS demande_moyenne, MAX(demande_mw) AS pointe
@@ -292,7 +297,18 @@ GROUP BY jour_semaine
 ORDER BY pointe DESC;
 ```
 
-Les tests utilisent une vraie base SQLite dans un dossier temporaire, et `mongomock`, une imitation de MongoDB en mémoire : ils tournent sans serveur.
+Directement dans le conteneur :
+
+```powershell
+docker exec -it observatoire-postgres psql -U observatoire -d observatoire_hydro_quebec
+docker exec -it observatoire-mongodb mongosh -u observatoire -p
+```
+
+### Tests
+
+- Les tests PostgreSQL utilisent le vrai serveur de Docker, dans un **schéma temporaire** créé pour chaque test puis supprimé : les données réelles ne sont jamais touchées. Si le serveur ne répond pas, ces tests sont sautés (`skipped`) au lieu d'échouer.
+- Les tests MongoDB utilisent `mongomock`, une imitation de MongoDB en mémoire.
+- Les pannes des deux bases sont simulées avec `monkeypatch`.
 
 ## 10. Graphiques
 
@@ -353,14 +369,14 @@ Les créneaux vides d'Hydro-Québec sont un comportement normal de la source : i
 | `test_qualite.py` | 11 | Doublons, chute du 11 décembre, trou de 36 heures, tri préalable |
 | `test_fusion.py` | 6 | Moyenne horaire, heures incomplètes, propagation de l'anomalie, jointure |
 | `test_modele.py` | 5 | Valeurs par défaut, aller-retour JSON, capacité totale |
-| `test_persistance.py` | 12 | Création des tables, mise à jour sans doublon en SQL et en NoSQL, contraintes, transaction annulée, panne d'une base |
+| `test_persistance.py` | 13 | Création des tables, mise à jour sans doublon en SQL et en NoSQL, contraintes `CHECK`, transaction annulée, base non configurée, panne d'une base |
 | `test_pipeline.py` | 7 | Fichier de secours, absence de secours, codes de sortie, graphiques en panne, sérialisation des centrales |
 | `test_graphiques.py` | 12 | Jours complets, heures de nuit, pente connue, trous, trois images créées, cas sans données |
 | `test_affichage.py` | 7 | Format des MW, barres, pointes, DataFrame vide |
 | `test_journal.py` | 2 | Fichier, niveau et message |
 | `test_donnees_reelles.py` | 6 | Vrai fichier figé : conformité, pas de trou, plage réaliste |
 | `test_integration.py` | 3 | Sources en direct, exclus par défaut |
-| **Total** | **133** | |
+| **Total** | **134** | |
 
 Les échantillons des tests unitaires reprennent des valeurs réelles, modifiées pour couvrir les cas limites. Le fichier `tests/donnees/demande_reelle.json` est une vraie réponse d'Hydro-Québec, figée pour que les tests restent reproductibles.
 
@@ -369,6 +385,7 @@ Les échantillons des tests unitaires reprennent des valeurs réelles, modifiée
 | Tâche | Commande |
 |---|---|
 | Lancer le pipeline | `python mod_main.py` |
+| Démarrer les bases de données | `docker compose up -d` |
 | Interroger la base SQL | `python -m src.persistance` |
 | Redessiner les graphiques seulement | `python -m src.graphiques` |
 | Code de sortie | `$LASTEXITCODE` |

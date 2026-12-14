@@ -34,7 +34,7 @@ sequenceDiagram
     F-->>P: tableau horaire consolidé
     P->>S: sauvegarder_csv()
     P->>B: persister(tableau, centrales)
-    Note over B: SQLite toujours, MongoDB si MONGODB_URI est défini
+    Note over B: PostgreSQL et MongoDB dans Docker · une base absente est sautée
     P->>G: generer_graphiques(tableau)
     alt Graphiques réussis
         G-->>P: 3 images PNG dans docs/captures

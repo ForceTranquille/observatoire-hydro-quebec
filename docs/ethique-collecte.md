@@ -16,7 +16,7 @@ Les règles que le projet s'impose avant et pendant chaque requête vers un site
 | Ne garder que l'utile | Cinq champs par centrale, la demande totale, la température | `COLONNES_UTILES`, `extraire_mesures()` |
 | Protéger les personnes | Aucune donnée personnelle : rien à anonymiser avant une jointure | — |
 | Citer les sources et respecter les licences | Hydro-Québec (CC BY-NC 4.0, usage non commercial), Wikipédia (CC BY-SA 4.0), Open-Meteo (CC BY 4.0) | README, section Les trois sources |
-| Aucun secret dans le dépôt | Les identifiants AWS et l'adresse de MongoDB restent hors du code | `.gitignore`, variables d'environnement |
+| Aucun secret dans le dépôt | Les mots de passe de PostgreSQL et MongoDB vivent dans `.env`, ignoré par Git ; les identifiants AWS restent dans le profil de l'utilisateur | `.gitignore`, `.env.example` |
 
 ## Verdicts observés
 
