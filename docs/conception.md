@@ -384,6 +384,11 @@ flowchart LR
         OM["api.open-meteo.com<br/>HTTPS · JSON"]
         WP["fr.wikipedia.org<br/>HTTPS · HTML"]
     end
+    subgraph GH["«nuage» GitHub"]
+        REPO[("Dépôt Git")]
+        CI["GitHub Actions<br/>flake8 · pytest · docker build"]
+        REPO -- déclenche --> CI
+    end
     subgraph AWS["«nuage» AWS, prévu"]
         S3I[("S3 input")]
         GL["Glue · Athena"]
@@ -391,6 +396,7 @@ flowchart LR
         S3I --> GL --> S3O
     end
     PY -- HTTPS --> HQ & OM & WP
+    PC -- "git push" --> REPO
     PROC -. boto3 .-> S3I
 ```
 

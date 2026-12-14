@@ -96,7 +96,7 @@ Ce document reprend, séance par séance, les notions vues en classe dans le cou
 | Vérifier si la page est en HTML ou générée en JavaScript (sinon Selenium) | Le tableau est présent dans le HTML ; s'il disparaissait, `trouver_tableau_centrales()` lèverait une erreur claire | ✅ |
 | `NamedTuple` | `Centrale` | ✅ |
 | Image, conteneur, `docker-compose.yml` | PostgreSQL et MongoDB tournent dans des conteneurs, décrits dans `docker-compose.yml` avec des volumes nommés | ✅ |
-| Serveur, machine virtuelle, conteneur ; `Dockerfile` | Conteneurisation du pipeline lui-même | 🔜 |
+| Serveur, machine virtuelle, conteneur ; `Dockerfile` | `Dockerfile` sur `python:3.11-slim`, dépendances d'abord, `.dockerignore` sans secret ; service `pipeline` dans `docker-compose.yml` | ✅ |
 
 ## 26 novembre et 3 décembre : Kafka et AWS
 
@@ -112,6 +112,6 @@ Ce document reprend, séance par séance, les notions vues en classe dans le cou
 | Notion | Dans le projet | Statut |
 |---|---|---|
 | Git et GitHub : dépôt local, *commit*, *push*, branche `main` | Le projet est versionné sur GitHub depuis sa première ligne | ✅ |
-| Chaîne CI en six étapes : *pull*, *push*, serveur CI, *build*, notification, livrable | Un *workflow* GitHub Actions qui installe, teste et publie le CSV comme artefact | 🔜 |
+| Chaîne CI en six étapes : *pull*, *push*, serveur CI, *build*, notification, livrable | `.github/workflows/ci.yml` : `flake8`, 146 tests contre un PostgreSQL jetable, image Docker, résumé, rapport de tests en artefact | ✅ |
 | CI puis CD : du développement à la production | La CI d'abord ; le déploiement suivra avec AWS | 🔜 |
 | Orchestration avec Airflow | Un DAG qui enchaîne collecte, qualité, consolidation et chargement | 🔜 |

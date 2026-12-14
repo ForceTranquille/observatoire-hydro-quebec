@@ -30,3 +30,12 @@ def test_le_message_et_son_niveau_sont_ecrits(journal_temporaire):
     assert "INFO" in contenu
     assert "src.test" in contenu
     assert "Collecte réussie" in contenu
+
+
+def test_les_details_techniques_de_kafka_sont_masques(journal_temporaire):
+    logging.getLogger("kafka.net.manager").info("Attempting bootstrap")
+    logging.getLogger("kafka.cluster").warning("Topic is not available")
+
+    contenu = journal_temporaire.read_text(encoding="utf-8")
+    assert "Attempting bootstrap" not in contenu
+    assert "Topic is not available" in contenu

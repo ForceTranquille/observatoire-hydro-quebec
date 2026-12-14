@@ -6,10 +6,11 @@
 
 La demande d'Hydro-Québec aux 15 minutes, la température heure par heure et la puissance des centrales sont collectées, vérifiées, puis consolidées en un seul tableau horaire, prêt pour l'analyse et la modélisation.
 
-[![Python 3.12+](https://img.shields.io/badge/Python-3.12%2B-3776AB?logo=python&logoColor=white)](https://www.python.org)
+[![CI](https://github.com/ForceTranquille/observatoire-hydro-quebec/actions/workflows/ci.yml/badge.svg)](https://github.com/ForceTranquille/observatoire-hydro-quebec/actions/workflows/ci.yml)
+[![Python 3.11+](https://img.shields.io/badge/Python-3.11%2B-3776AB?logo=python&logoColor=white)](https://www.python.org)
 [![pandas 3](https://img.shields.io/badge/pandas-3-150458?logo=pandas&logoColor=white)](https://pandas.pydata.org)
 [![Beautiful Soup](https://img.shields.io/badge/scraping-Beautiful_Soup-4B8BBE)](https://www.crummy.com/software/BeautifulSoup/)
-[![Tests](https://img.shields.io/badge/tests-148-2EA44F?logo=pytest&logoColor=white)](#qualité)
+[![Tests](https://img.shields.io/badge/tests-149-2EA44F?logo=pytest&logoColor=white)](#qualité)
 [![Sources](https://img.shields.io/badge/sources-3_ouvertes-0B3D6B)](#les-trois-sources)
 [![SQL](https://img.shields.io/badge/SQL-PostgreSQL_16-4169E1?logo=postgresql&logoColor=white)](docs/guide-technique.md#9-persistance-sql-et-nosql)
 [![NoSQL](https://img.shields.io/badge/NoSQL-MongoDB_7-47A248?logo=mongodb&logoColor=white)](docs/guide-technique.md#9-persistance-sql-et-nosql)
@@ -147,7 +148,9 @@ observatoire-hydro-quebec/
 │   └── config.py            URL, paramètres, chemins, seuil
 ├── tests/                   Un fichier de tests par module, et un vrai fichier figé
 ├── docs/                    Guide technique, conception UML, lien avec le cours, captures, exemple
-├── docker-compose.yml       PostgreSQL, MongoDB, Zookeeper et Kafka
+├── .github/workflows/ci.yml Chaîne d'intégration continue en six étapes
+├── Dockerfile               Image du pipeline
+├── docker-compose.yml       PostgreSQL, MongoDB, Zookeeper, Kafka et le pipeline
 ├── .env.example             Modèle de configuration, sans vrai mot de passe
 └── mod_main.py              Point d'entrée unique, aussi lancé par le Planificateur de tâches
 ```
@@ -237,14 +240,15 @@ La conception est documentée par six diagrammes UML, réunis avec leurs explica
 
 | | |
 |---|---|
-| **Tests unitaires** | 139 tests `pytest`, un fichier par module. Les réponses HTTP sont simulées avec `monkeypatch`, MongoDB avec `mongomock`, Kafka avec de faux producteurs et consommateurs. Les tests PostgreSQL utilisent le vrai serveur de Docker, dans un schéma temporaire supprimé après chaque test. |
+| **Tests unitaires** | 140 tests `pytest`, un fichier par module. Les réponses HTTP sont simulées avec `monkeypatch`, MongoDB avec `mongomock`, Kafka avec de faux producteurs et consommateurs. Les tests PostgreSQL utilisent le vrai serveur de Docker, dans un schéma temporaire supprimé après chaque test. |
 | **Données réelles figées** | 6 tests sur une vraie réponse d'Hydro-Québec, versionnée dans `tests/donnees/` pour rester reproductible. |
+| **Intégration continue** | À chaque push : `flake8`, les 146 tests contre un vrai PostgreSQL et la construction de l'image Docker, sur GitHub Actions. Le rapport de tests est publié comme livrable. |
 | **Intégration** | 3 tests sur les sources en direct, marqués `integration` et exclus par défaut. |
 | **Cas réels** | Chaque difficulté observée a son test : l'espace insécable de Wikipédia, la chute du 11 décembre, le trou de 36 heures, une source en panne avec et sans fichier de secours, un graphique qui plante. |
 | **Résilience** | Code de sortie 0 ou 1, journal à quatre niveaux, repli sur le dernier fichier brut quand une source ne répond pas. |
 
 ```powershell
-pytest -q                                        # 145 tests, sans Internet (6 demandent PostgreSQL)
+pytest -q                                        # 146 tests, sans Internet (6 demandent PostgreSQL)
 pytest -q -m integration                         # 3 tests, sources en direct
 ```
 
@@ -270,6 +274,7 @@ Copy-Item .env.example .env      # puis remplacer les deux mots de passe dans .e
 docker compose up -d             # PostgreSQL, MongoDB, Zookeeper et Kafka
 python mod_main.py               # pipeline complet, publie aussi la demande dans Kafka
 python mod_main.py consommer     # lit le flux Kafka et le range dans MongoDB
+docker compose run --rm pipeline # ou : le pipeline entier dans un conteneur
 ```
 
 Sans Docker, le pipeline tourne quand même : il écrit le CSV et signale dans le journal que les bases sont sautées.
@@ -332,11 +337,10 @@ Le livrable du pipeline est un tableau horaire consolidé. Un exemple réel est 
 - [x] Modèle objet (`Centrale`), sérialisation JSON, point d'entrée `mod_main.py`
 - [x] Persistance dans PostgreSQL et MongoDB, lancés avec Docker Compose
 - [x] Collecte en flux avec Kafka : producteur, sujet, consommateur
-- [x] 148 tests sur trois niveaux, conception UML
+- [x] Image Docker du pipeline et chaîne CI en six étapes avec GitHub Actions
+- [x] 149 tests sur trois niveaux, conception UML
 - [x] Documents de l'énoncé : workflow, besoins en données, approche 2, éthique
 - [x] Pauses aléatoires de 13, 15 ou 18 s entre deux requêtes vers le même site
-- [ ] Conteneurisation du pipeline (`Dockerfile`)
-- [ ] Chaîne d'intégration continue avec GitHub Actions
 - [ ] ETL sur AWS : S3 en entrée, crawler Glue, requêtes Athena, S3 en sortie
 - [ ] Orchestration avec Airflow
 - [ ] Modèle de prévision de la demande (cours suivant)

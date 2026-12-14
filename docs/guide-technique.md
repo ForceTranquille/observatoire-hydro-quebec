@@ -424,20 +424,57 @@ Les créneaux vides d'Hydro-Québec sont un comportement normal de la source : i
 | `test_flux.py` | 14 | Messages et clés, confirmation, Kafka absent ou en panne, rangement dans MongoDB, relecture sans doublon, offsets, commandes de `mod_main.py` |
 | `test_graphiques.py` | 12 | Jours complets, heures de nuit, pente connue, trous, trois images créées, cas sans données |
 | `test_affichage.py` | 7 | Format des MW, barres, pointes, DataFrame vide |
-| `test_journal.py` | 2 | Fichier, niveau et message |
+| `test_journal.py` | 3 | Fichier, niveau et message, détails de Kafka masqués |
 | `test_donnees_reelles.py` | 6 | Vrai fichier figé : conformité, pas de trou, plage réaliste |
 | `test_integration.py` | 3 | Sources en direct, exclus par défaut |
-| **Total** | **148** | |
+| **Total** | **149** | |
 
 Les échantillons des tests unitaires reprennent des valeurs réelles, modifiées pour couvrir les cas limites. Le fichier `tests/donnees/demande_reelle.json` est une vraie réponse d'Hydro-Québec, figée pour que les tests restent reproductibles.
 
-## 14. Exploitation
+## 14. Docker et intégration continue
+
+### L'image du pipeline — `Dockerfile`
+
+| Choix | Raison |
+|---|---|
+| `FROM python:3.11-slim` | Image officielle légère, la version utilisée en classe |
+| `requirements.txt` copié et installé **avant** le code | Docker garde cette couche en cache : changer une ligne de code ne réinstalle pas les bibliothèques |
+| Seuls `mod_main.py` et `src/` sont copiés | `.dockerignore` exclut `.env`, `.venv`, `data/`, `logs/`, `docs/` et `tests/` : aucun secret ni fichier local dans l'image |
+| `ENV TZ=America/Toronto` et le paquet `tzdata` | Sans fuseau, un conteneur vit en UTC : les fichiers bruts seraient datés avec 5 heures d'avance |
+| `CMD ["python", "mod_main.py"]` | Le même point d'entrée que sur Windows |
+
+Le service `pipeline` de `docker-compose.yml` utilise cette image. Il ne démarre pas avec `docker compose up` (profil `pipeline`) : on le lance à la demande.
+
+```powershell
+docker compose build pipeline
+docker compose run --rm pipeline
+```
+
+Dans un conteneur, `localhost` désigne le conteneur lui-même. Le service remplace donc les adresses du `.env` par les noms des services : `postgres`, `mongodb:27017` et `kafka:29092`, l'écoute interne de Kafka. Les dossiers `data/`, `logs/` et `docs/captures/` sont montés depuis Windows : les fichiers produits restent sur le poste.
+
+### La chaîne CI — `.github/workflows/ci.yml`
+
+Les six étapes vues en classe, sur GitHub Actions :
+
+| Étape | Dans la chaîne |
+|---|---|
+| 1. *Pull* | Le développeur part de la dernière version de `main` |
+| 2. *Push* | Un push ou une pull request sur `main` déclenche la chaîne |
+| 3. Serveur CI | Une machine Ubuntu de GitHub, avec un service PostgreSQL 16 jetable |
+| 4. *Build* | Installation des dépendances, contrôle du code avec `flake8`, 146 tests (PostgreSQL compris), construction de l'image Docker |
+| 5. Notification | Résumé dans l'onglet Actions ; courriel de GitHub si la chaîne échoue ; badge rouge ou vert dans le README |
+| 6. Livrable | Artefact téléchargeable : le rapport de tests (`rapport-tests.xml`) et l'exemple de tableau consolidé |
+
+Le mot de passe du PostgreSQL de la chaîne est écrit en clair dans le fichier : c'est voulu, la base est créée pour la chaîne puis détruite, elle ne protège rien. Les vrais mots de passe restent dans `.env`, sur le poste.
+
+## 15. Exploitation
 
 | Tâche | Commande |
 |---|---|
 | Lancer le pipeline | `python mod_main.py` |
 | Démarrer les bases de données et Kafka | `docker compose up -d` |
 | Lire le flux Kafka et le ranger dans MongoDB | `python mod_main.py consommer` |
+| Lancer le pipeline dans un conteneur | `docker compose run --rm pipeline` |
 | Interroger la base SQL | `python -m src.persistance` |
 | Redessiner les graphiques seulement | `python -m src.graphiques` |
 | Code de sortie | `$LASTEXITCODE` |

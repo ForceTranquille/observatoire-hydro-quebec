@@ -1,0 +1,12 @@
+# Rien de ceci n'entre dans l'image : secrets, environnement local, données, documentation
+.env
+.git/
+.github/
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+data/
+logs/
+docs/
+tests/

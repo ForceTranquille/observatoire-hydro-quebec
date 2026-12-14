@@ -1,0 +1,91 @@
+# Chaîne d'intégration continue, en six étapes comme vue en classe :
+#   1. pull          : le développeur part de la dernière version de main
+#   2. push          : un push ou une pull request sur main déclenche la chaîne
+#   3. serveur CI    : une machine Ubuntu de GitHub Actions, avec un vrai PostgreSQL
+#   4. build         : installation, contrôle du code, tests, image Docker
+#   5. notification  : résumé dans l'onglet Actions ; GitHub envoie un courriel si la chaîne échoue
+#   6. livrable      : rapport de tests et exemple de livrable téléchargeables
+
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  integration:
+    name: Contrôle, tests et image Docker
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    services:
+      postgres:
+        image: postgres:16.6-alpine
+        env:
+          POSTGRES_DB: observatoire_hydro_quebec
+          POSTGRES_USER: observatoire
+          POSTGRES_PASSWORD: mot-de-passe-de-test-ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U observatoire"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+
+    env:
+      # Base jetable, détruite à la fin de la chaîne : ce mot de passe ne protège rien de réel
+      POSTGRES_HOST: localhost
+      POSTGRES_PORT: 5432
+      POSTGRES_DB: observatoire_hydro_quebec
+      POSTGRES_USER: observatoire
+      POSTGRES_PASSWORD: mot-de-passe-de-test-ci
+
+    steps:
+      - name: Récupérer le code
+        uses: actions/checkout@v4
+
+      - name: Installer Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: Installer les dépendances
+        run: |
+          pip install -r requirements.txt
+          pip install flake8
+
+      - name: Contrôler le code (erreurs de syntaxe et noms indéfinis)
+        run: flake8 src tests mod_main.py --count --select=E9,F63,F7,F82 --show-source --statistics
+
+      - name: Lancer les tests
+        run: pytest -q --junitxml=rapport-tests.xml
+
+      - name: Construire l'image Docker
+        run: docker build --tag observatoire-hydro-quebec:${{ github.sha }} .
+
+      - name: Résumé
+        if: always()
+        run: |
+          echo "## Observatoire Hydro-Québec" >> "$GITHUB_STEP_SUMMARY"
+          echo "" >> "$GITHUB_STEP_SUMMARY"
+          echo "| | |" >> "$GITHUB_STEP_SUMMARY"
+          echo "|---|---|" >> "$GITHUB_STEP_SUMMARY"
+          echo "| Commit | \`${GITHUB_SHA::7}\` |" >> "$GITHUB_STEP_SUMMARY"
+          echo "| Résultat | ${{ job.status }} |" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Publier le livrable
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: livrable-${{ github.sha }}
+          path: |
+            rapport-tests.xml
+            docs/exemple/observatoire_exemple.csv
+          if-no-files-found: warn

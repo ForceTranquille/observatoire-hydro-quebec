@@ -71,6 +71,31 @@ services:
       retries: 10
     restart: unless-stopped
 
+  # Le pipeline lui-même, dans un conteneur. Il ne démarre pas avec docker compose up :
+  # on le lance à la demande avec docker compose run --rm pipeline
+  pipeline:
+    build: .
+    image: observatoire-hydro-quebec:latest
+    profiles: ["pipeline"]
+    env_file: .env
+    environment:
+      # Entre conteneurs, on se joint par le nom du service, pas par localhost
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: 5432
+      MONGODB_URI: mongodb://${MONGO_UTILISATEUR}:${MONGO_MOT_DE_PASSE}@mongodb:27017/
+      KAFKA_SERVEURS: kafka:29092
+    volumes:
+      - ./data:/app/data
+      - ./logs:/app/logs
+      - ./docs/captures:/app/docs/captures
+    depends_on:
+      postgres:
+        condition: service_healthy
+      mongodb:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+
 # Volumes nommés : les données survivent à un docker compose down
 volumes:
   donnees-postgres:
