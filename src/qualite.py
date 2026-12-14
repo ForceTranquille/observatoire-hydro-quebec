@@ -1,9 +1,13 @@
 import logging
 
+import pandas as pd
+
 from src.config import SEUIL_VARIATION_MW
 
 
 log = logging.getLogger(__name__)
+
+INTERVALLE_NORMAL = pd.Timedelta(minutes=15)
 
 
 def retirer_doublons(df):
@@ -17,10 +21,27 @@ def retirer_doublons(df):
     return df.reset_index(drop=True)
 
 
+def signaler_trous(df):
+    """Écrit un avertissement pour chaque interruption de plus de 15 minutes dans la série."""
+    ecarts = df["date"].diff()
+    trous = df[ecarts > INTERVALLE_NORMAL]
+
+    for index, ligne in trous.iterrows():
+        debut = df.loc[index - 1, "date"]
+        log.warning(
+            "Trou de %s dans les données : du %s au %s",
+            ecarts[index], debut.strftime("%d/%m à %H:%M"), ligne["date"].strftime("%d/%m à %H:%M"),
+        )
+
+    return len(trous)
+
+
 def signaler_variations_brusques(df, seuil_mw=SEUIL_VARIATION_MW):
     """Ajoute les colonnes variation_mw et anomalie, sans supprimer aucune ligne."""
     df = df.copy()
-    df["variation_mw"] = df["demande_mw"].diff()
+
+    consecutives = df["date"].diff() == INTERVALLE_NORMAL
+    df["variation_mw"] = df["demande_mw"].diff().where(consecutives)
     df["anomalie"] = df["variation_mw"].abs() > seuil_mw
 
     for _, ligne in df[df["anomalie"]].iterrows():
@@ -33,8 +54,9 @@ def signaler_variations_brusques(df, seuil_mw=SEUIL_VARIATION_MW):
 
 
 def controler_qualite(df, seuil_mw=SEUIL_VARIATION_MW):
-    """Trie, retire les doublons et signale les variations brusques."""
+    """Trie, retire les doublons, signale les trous et les variations brusques."""
     df = retirer_doublons(df.sort_values("date"))
+    signaler_trous(df)
     df = signaler_variations_brusques(df, seuil_mw)
 
     log.info("Contrôle de qualité : %d mesures, %d anomalies signalées", len(df), int(df["anomalie"].sum()))
@@ -42,8 +64,6 @@ def controler_qualite(df, seuil_mw=SEUIL_VARIATION_MW):
 
 
 if __name__ == "__main__":
-    import pandas as pd
-
     from src.config import DOSSIER_RAW
     from src.journal import configurer_journal
     from src.stockage import lire_json

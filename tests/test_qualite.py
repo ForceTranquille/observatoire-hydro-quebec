@@ -2,7 +2,7 @@ import logging
 
 import pandas as pd
 
-from src.qualite import controler_qualite, retirer_doublons, signaler_variations_brusques
+from src.qualite import controler_qualite, retirer_doublons, signaler_trous, signaler_variations_brusques
 
 
 # Les vraies valeurs du 11 décembre 2026, autour de la chute de 10 h 45
@@ -12,6 +12,14 @@ def creer_df():
             "2026-12-11 10:15", "2026-12-11 10:30", "2026-12-11 10:45", "2026-12-11 11:00",
         ]),
         "demande_mw": [26410, 26243, 21696, 21719],
+    })
+
+
+# La fin de la collecte du 11/12, puis la reprise le 13/12 : un trou d'un jour et demi
+def creer_df_avec_trou():
+    return pd.DataFrame({
+        "date": pd.to_datetime(["2026-12-11 11:15", "2026-12-11 11:30", "2026-12-13 00:00"]),
+        "demande_mw": [19918, 19715, 24500],
     })
 
 
@@ -60,6 +68,26 @@ def test_journalise_un_avertissement_avec_le_signe(caplog):
 
     assert "-4547 MW le 11/12 à 10:45" in caplog.text
     assert any(r.levelname == "WARNING" for r in caplog.records)
+
+
+def test_pas_de_variation_calculee_par_dessus_un_trou():
+    resultat = signaler_variations_brusques(creer_df_avec_trou(), seuil_mw=2000)
+
+    assert pd.isna(resultat.loc[2, "variation_mw"])
+    assert not resultat.loc[2, "anomalie"]
+
+
+# --- signaler_trous ---
+
+def test_signale_le_trou_dans_le_journal(caplog):
+    nombre = signaler_trous(creer_df_avec_trou())
+
+    assert nombre == 1
+    assert "du 11/12 à 11:30 au 13/12 à 00:00" in caplog.text
+
+
+def test_aucun_trou_dans_une_serie_continue():
+    assert signaler_trous(creer_df()) == 0
 
 
 # --- controler_qualite ---
