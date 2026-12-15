@@ -11,8 +11,8 @@ EXTRACTION            ZONE BRUTE           TRANSFORMATION                       
 ─────────────         ──────────           ──────────────────────────────────    ──────────
 API demande    ─┐                                                                  ┌─► data/processed/*.csv
 API météo      ─┼──►  data/raw/*.json  ──► typage ─► qualité ─► consolidation ──┼─► SQL : PostgreSQL
-Scraping       ─┘                                                                  └─► NoSQL : MongoDB
-centrales
+Scraping       ─┘                                                                  ├─► NoSQL : MongoDB
+centrales                                                                           └─► S3 → Glue → Athena (AWS)
 ```
 
 Chaque exécution de `python mod_main.py` (ou `python -m src.pipeline`) :
@@ -23,8 +23,10 @@ Chaque exécution de `python mod_main.py` (ou `python -m src.pipeline`) :
 4. contrôle la qualité de l'historique ;
 5. passe la demande à l'heure, la fusionne avec la température et calcule le taux d'utilisation ;
 6. écrit le CSV consolidé, puis l'enregistre dans une base SQL et une base NoSQL ;
-7. redessine les graphiques et affiche le résumé ;
+7. redessine les graphiques (PNG et GIF animés) et affiche le résumé ;
 8. retourne le code de sortie 0, ou 1 en cas d'échec.
+
+Deux autres commandes complètent le pipeline : `python mod_main.py consommer` lit le flux Kafka, et `python mod_main.py aws` publie le CSV sur AWS. Airflow enchaîne toutes ces étapes toutes les 6 heures, sous forme de tâches ([section 17](#17-orchestration-avec-airflow)).
 
 ## 2. Configuration
 
@@ -476,7 +478,7 @@ Les six étapes vues en classe, sur GitHub Actions :
 | 1. *Pull* | Le développeur part de la dernière version de `main` |
 | 2. *Push* | Un push ou une pull request sur `main` déclenche la chaîne |
 | 3. Serveur CI | Une machine Ubuntu de GitHub, avec un service PostgreSQL 16 jetable |
-| 4. *Build* | Installation de `requirements-dev.txt`, contrôle du code avec `flake8`, 165 tests (PostgreSQL compris), construction de l'image Docker |
+| 4. *Build* | Installation de `requirements-dev.txt`, contrôle du code avec `flake8`, 190 tests (PostgreSQL compris ; les 3 tests d'Airflow sont sautés), construction de l'image Docker |
 | 5. Notification | Résumé dans l'onglet Actions ; courriel de GitHub si la chaîne échoue ; badge rouge ou vert dans le README |
 | 6. Livrable | Artefact téléchargeable : le rapport de tests (`rapport-tests.xml`) et l'exemple de tableau consolidé |
 

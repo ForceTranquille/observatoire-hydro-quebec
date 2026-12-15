@@ -86,7 +86,7 @@ Le processus a été décrit avant d'écrire le code, comme le demande l'énonc�
 | **Persistance SQL et NoSQL** | Enregistre le tableau et les centrales dans PostgreSQL (tables typées, contraintes) et dans MongoDB (documents JSON), deux serveurs lancés dans Docker, sans jamais dupliquer une heure. |
 | **Graphiques** | Redessine les trois graphiques du README à partir du dernier tableau, en image fixe (PNG) et en animation (GIF) où les courbes se tracent pas à pas. Une erreur de tracé ne fait jamais échouer la collecte. |
 | **Résilience** | Si une source ne répond pas, le pipeline se rabat sur son dernier fichier brut et continue. |
-| **Automatisation** | Une seule commande, un code de sortie, un journal, et une exécution planifiée toutes les 6 heures. |
+| **Automatisation** | Une seule commande, un code de sortie, un journal ; une exécution toutes les 6 heures par Airflow, ou par le Planificateur de tâches Windows. |
 | **Orchestration avec Airflow** | Un DAG de neuf tâches, des opérateurs Bash et Python (début, extraire, transformer, charger, dessiner, publier sur AWS, diffuser et consommer le flux Kafka, fin), planifié toutes les 6 heures, avec nouvel essai automatique et suivi dans l'interface web d'Airflow. Un second DAG reprend le travail Airflow du cours (T1 → T2 → T3). |
 
 ## Premiers résultats
@@ -136,7 +136,7 @@ Un découpage ETL strict : chaque module a une seule responsabilité. La collect
 | **Persistance** | `persistance.py` | PostgreSQL et MongoDB, écritures idempotentes. |
 | **Modèle** | `modele.py` | La classe `Centrale`, un `NamedTuple` sérialisé en JSON et désérialisé à la lecture. |
 | **DAG Airflow** | `orchestration/etapes.py`, `orchestration/dag_observatoire.py`, `orchestration/dag_travail_airflow.py` | Les étapes du pipeline en tâches indépendantes, qui se passent les données par les fichiers. |
-| **Orchestration** | `mod_main.py`, `pipeline.py`, `journal.py`, `config.py`, `affichage.py`, `graphiques.py` | Point d'entrée unique, journal, paramètres, résumé et graphiques. |
+| **Point d'entrée et utilitaires** | `mod_main.py`, `pipeline.py`, `journal.py`, `config.py`, `affichage.py`, `graphiques.py` | Point d'entrée unique, journal, paramètres, résumé et graphiques animés. |
 
 ```
 observatoire-hydro-quebec/
@@ -150,17 +150,17 @@ observatoire-hydro-quebec/
 │   ├── persistance.py       Base SQL (PostgreSQL) et base NoSQL (MongoDB)
 │   ├── flux/                Producteur et consommateur Kafka
 │   ├── etl_aws.py           S3, crawler Glue, Athena
-│   ├── orchestration/       Étapes et DAG Airflow
-│   ├── graphiques.py        Graphiques redessinés à chaque collecte
+│   ├── orchestration/       Étapes, DAG du pipeline et DAG du travail Airflow
+│   ├── graphiques.py        Graphiques PNG et GIF animés, redessinés à chaque collecte
 │   ├── pipeline.py          Point d'entrée unique
 │   └── config.py            URL, paramètres, chemins, seuil
 ├── tests/                   Un fichier de tests par module, et un vrai fichier figé
-├── docs/                    Guide technique, conception UML, lien avec le cours, captures, exemple
+├── docs/                    Guide technique, conception UML, orchestration, lien avec le cours, captures, exemple
 ├── .github/workflows/ci.yml Chaîne d'intégration continue en six étapes
 ├── Dockerfile               Image du pipeline
 ├── docker-compose.yml       PostgreSQL, MongoDB, Zookeeper, Kafka, le pipeline et Airflow
 ├── .env.example             Modèle de configuration, sans vrai mot de passe
-└── mod_main.py              Point d'entrée unique, aussi lancé par le Planificateur de tâches
+└── mod_main.py              Point d'entrée unique : pipeline, consommer, aws
 ```
 
 ## Le cœur : un contrôle de qualité qui signale sans cacher
@@ -205,11 +205,11 @@ La conception est documentée par six diagrammes UML, réunis avec leurs explica
 |---|---|
 | [Architecture ETL](docs/conception.md#architecture-etl) | Le chemin des données, de l'extraction aux graphiques |
 | [Cas d'utilisation](docs/conception.md#1-cas-dutilisation) | Les acteurs (analyste, planificateur, trois sources) et ce qu'ils font avec le système |
-| [Composants](docs/conception.md#2-composants-et-packages) | Les modules regroupés en packages et leurs dépendances |
+| [Composants](docs/conception.md#2-composants-et-packages) | Les modules regroupés en packages et leurs dépendances, dont les DAG Airflow |
 | [Modules et fonctions](docs/conception.md#3-modules-et-fonctions) | Les fonctions publiques de chaque module et l'exception commune |
 | [Séquence](docs/conception.md#4-séquence-dune-exécution) | Le déroulement d'une exécution, panne comprise |
 | [Activité](docs/conception.md#5-activité--le-contrôle-de-qualité) | Les décisions du contrôle de qualité, mesure par mesure |
-| [Déploiement](docs/conception.md#6-déploiement) | Ce qui tourne sur le poste, dans Docker, sur Internet, sur GitHub et sur AWS |
+| [Déploiement](docs/conception.md#6-déploiement) | Ce qui tourne sur le poste, dans Docker (bases, Kafka, Airflow), sur Internet, sur GitHub et sur AWS |
 
 ## Décisions techniques
 
@@ -229,10 +229,13 @@ La conception est documentée par six diagrammes UML, réunis avec leurs explica
 | **La date comme clé des messages** | L'offset n'est confirmé qu'après l'écriture dans MongoDB : un message relu remplace son document au lieu de le dupliquer. |
 | **Une base absente ne bloque rien** | Sans configuration, l'écriture est sautée ; en panne, elle est journalisée en `ERROR`. Le CSV reste le livrable de référence. |
 | **La date comme clé, en SQL comme en NoSQL** | Relancer le pipeline met une heure à jour au lieu de la dupliquer : la persistance est idempotente. |
-| **Un seul point d'entrée et un code de sortie** | `python mod_main.py` renvoie 0 ou 1 : le Planificateur de tâches, et plus tard une chaîne CI, savent si l'exécution a réussi. |
+| **Un seul point d'entrée et un code de sortie** | `python mod_main.py` renvoie 0 ou 1 : le Planificateur de tâches et la chaîne CI savent si l'exécution a réussi. Aucun fichier de script à côté : tout passe par `mod_main.py` et les modules. |
 | **Airflow dans Docker, avec sa propre base** | Airflow ne tourne pas sous Windows : il vit dans un conteneur du profil `airflow`. Son historique d'exécutions va dans une base PostgreSQL séparée, pour que la base du projet ne contienne que des données d'Hydro-Québec. Le DAG est un module de `src/orchestration/`, lu par Airflow, jamais lancé à la main. |
 | **Des tâches qui se passent des fichiers, pas des tableaux** | Chaque tâche Airflow tourne dans son propre processus. Elles s'échangent les données par la zone brute et le CSV consolidé ; seul le chemin du CSV passe d'une tâche à l'autre. |
-| **Le Planificateur de tâches Windows plutôt qu'un service en ligne** | Les identifiants du Learner Lab AWS expirent après chaque session. La collecte reste locale et continue ; la publication vers le nuage se fait pendant les sessions, avec `python mod_main.py aws`. |
+| **Airflow en local plutôt qu'un service en ligne** | Les identifiants du Learner Lab AWS expirent après chaque session. La collecte reste locale et continue ; la tâche `publier_aws` publie vers le nuage quand une session est ouverte, et se met en « sautée » sinon. |
+| **Les buckets du Learner Lab, avec des dossiers `input/` et `output/`** | Le Learner Lab interdit de créer un bucket et de supprimer un objet. L'ETL écrit donc dans les deux buckets fournis, rangés par dossiers, et remplace un seul objet à chaque dépôt au lieu d'en accumuler. |
+| **Des opérateurs Bash et Python, comme en classe** | Le DAG reprend la forme vue dans le cours (`BashOperator`, `PythonOperator`, dépendances avec `>>`) plutôt que les décorateurs, plus récents mais moins explicites. |
+| **Des GIF à côté des PNG** | GitHub anime un GIF directement dans le README. Le PNG reste pour le rapport et la présentation. |
 
 ## Éthique et sécurité
 
@@ -255,7 +258,9 @@ La conception est documentée par six diagrammes UML, réunis avec leurs explica
 | **Intégration continue** | À chaque push : `flake8`, les 190 tests contre un vrai PostgreSQL et la construction de l'image Docker, sur GitHub Actions. Le rapport de tests est publié comme livrable. |
 | **Intégration** | 3 tests sur les sources en direct, marqués `integration` et exclus par défaut. |
 | **Cas réels** | Chaque difficulté observée a son test : l'espace insécable de Wikipédia, la chute du 11 décembre, le trou de 36 heures, une source en panne avec et sans fichier de secours, un graphique qui plante. |
-| **Résilience** | Code de sortie 0 ou 1, journal à quatre niveaux, repli sur le dernier fichier brut quand une source ne répond pas. |
+| **Résilience** | Code de sortie 0 ou 1, journal à quatre niveaux, repli sur le dernier fichier brut quand une source ne répond pas, deux nouveaux essais par tâche dans Airflow. |
+| **Validation croisée** | Le profil horaire calculé par Athena, dans le nuage, est identique à celui calculé par pandas sur le poste, à 1 MW près (arrondi). Les 63 centrales scrapées concordent à 0,3 % avec le rapport annuel d'Hydro-Québec. |
+| **Exécutions de bout en bout** | Le pipeline, le flux Kafka (158 messages publiés et relus), l'ETL AWS (24 lignes de résultat dans Athena) et les deux DAG Airflow ont été exécutés pour de vrai. |
 
 ```powershell
 pip install -r requirements-dev.txt               # outils de test
@@ -265,7 +270,7 @@ pytest -q -m integration                         # 3 tests, sources en direct
 
 ## Démarrage rapide
 
-**Prérequis :** Python 3.12 ou plus récent, et Git.
+**Prérequis :** Python 3.11 ou plus récent, et Git. Docker Desktop pour les bases, Kafka et Airflow.
 
 ```powershell
 git clone https://github.com/ForceTranquille/observatoire-hydro-quebec.git
@@ -287,8 +292,10 @@ python mod_main.py               # pipeline complet, publie aussi la demande dan
 python mod_main.py consommer     # lit le flux Kafka et le range dans MongoDB
 docker compose run --rm pipeline # ou : le pipeline entier dans un conteneur
 python mod_main.py aws           # ETL sur AWS (session Learner Lab ouverte)
-docker compose --profile airflow up -d   # Airflow : interface sur http://localhost:8080
+docker compose --profile airflow up -d --build   # Airflow : interface sur http://localhost:8080
 ```
+
+Dans Airflow, deux DAG apparaissent : `observatoire_hydro_quebec`, le pipeline complet toutes les 6 heures, et `travail_airflow`, l'exercice T1 → T2 → T3 du cours. Il faut activer chacun avec son interrupteur.
 
 Sans Docker, le pipeline tourne quand même : il écrit le CSV et signale dans le journal que les bases sont sautées.
 
@@ -298,7 +305,7 @@ Le pipeline collecte les trois sources, contrôle la qualité, consolide, écrit
 
 | Tâche | Commande |
 |---|---|
-| Collecte automatique toutes les 6 heures (`<projet>` = chemin complet du dossier) | `schtasks /Create /TN "Observatoire HQ - Collecte" /TR "<projet>\.venv\Scripts\python.exe <projet>\mod_main.py" /SC HOURLY /MO 6 /F` |
+| Collecte automatique sans Airflow, toutes les 6 heures (`<projet>` = chemin complet du dossier ; ne pas l'activer en même temps qu'Airflow) | `schtasks /Create /TN "Observatoire HQ - Collecte" /TR "<projet>\.venv\Scripts\python.exe <projet>\mod_main.py" /SC HOURLY /MO 6 /F` |
 | Redessiner les graphiques sans recollecter | `python -m src.graphiques` |
 | Interroger la base SQL (demande moyenne et pointe par jour) | `python -m src.persistance` |
 | Lire la fin du journal | `Get-Content logs\pipeline.log -Encoding UTF8 -Tail 20` |
@@ -327,6 +334,8 @@ Le livrable du pipeline est un tableau horaire consolidé. Un exemple réel est 
 - **Alignement horaire.** La demande d'une heure est une moyenne sur 60 minutes ; la température est une valeur ponctuelle au début de l'heure.
 - **Une seule ville.** La température de Montréal représente tout le Québec : c'est un biais connu, à corriger avec plusieurs stations pondérées par la population.
 - **Dérive des données.** Un modèle entraîné sur l'hiver verra des données d'été très différentes. L'historique devra couvrir au moins une année complète.
+- **Le nuage d'un compte étudiant.** Le Learner Lab interdit de créer un bucket, de supprimer un objet et de passer le rôle `LabRole` ; ses identifiants expirent à chaque session. L'ETL AWS ne tourne donc que pendant une session ouverte.
+- **Airflow en mode développement.** Le conteneur utilise `airflow standalone`, sans écran de connexion, sur le poste seulement. En production, il faudrait séparer l'ordonnanceur et le serveur web, et activer l'authentification.
 
 ## Documentation détaillée
 
@@ -336,6 +345,7 @@ Le livrable du pipeline est un tableau horaire consolidé. Un exemple réel est 
 - [Approche 2](docs/approche2-agent-ia.md) : essais de collecte avec un agent IA, comparés au code Python.
 - [Éthique et conformité](docs/ethique-collecte.md) : règles appliquées par le code et verdicts observés.
 - [Orchestration](docs/orchestration.md) : comparaison d'Airflow, Prefect, Luigi et NiFi, et le travail Airflow du cours.
+- [Code commenté ligne par ligne](docs/code-commente/README.md) : chaque fichier Python, avec l'explication de chaque ligne à côté du code.
 - [Guide technique](docs/guide-technique.md) : format de chaque source, rôle de chaque module et de chaque fonction, contrôle de qualité, consolidation, résilience, graphiques, journal et tests.
 - [Conception](docs/conception.md) : l'architecture ETL et les six diagrammes UML, chacun avec son explication.
 - [Le cours et le TP](docs/cours-et-tp.md) : chaque notion vue en classe, séance par séance, et où elle se trouve dans le projet.
@@ -347,7 +357,7 @@ Le livrable du pipeline est un tableau horaire consolidé. Un exemple réel est 
 - [x] Zone brute, historique multi-fichiers, contrôle de qualité
 - [x] Consolidation horaire et taux d'utilisation
 - [x] Pipeline unique, résilient, journalisé, planifié
-- [x] Graphiques redessinés à chaque collecte
+- [x] Graphiques redessinés à chaque collecte, en PNG et en GIF animés
 - [x] Modèle objet (`Centrale`), sérialisation JSON, point d'entrée `mod_main.py`
 - [x] Persistance dans PostgreSQL et MongoDB, lancés avec Docker Compose
 - [x] Collecte en flux avec Kafka : producteur, sujet, consommateur

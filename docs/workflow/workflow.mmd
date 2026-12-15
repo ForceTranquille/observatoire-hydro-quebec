@@ -31,5 +31,8 @@ flowchart TD
     F --> G[(CSV consolidé<br/>data/processed)]
     G --> H[(Base SQL<br/>PostgreSQL)]
     G --> I[(Base NoSQL<br/>MongoDB)]
-    G --> J[Graphiques]
+    G --> J[Graphiques<br/>PNG et GIF animés]
+    G -. session Learner Lab .-> S3[(S3 input)]
+    S3 --> GA[Crawler Glue<br/>requête Athena]
+    GA --> S3O[(S3 output)]
     J --> Z([Fin : code de sortie 0])

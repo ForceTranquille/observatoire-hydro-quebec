@@ -17,9 +17,9 @@ L'énoncé demande deux approches. L'approche 1 est le code Python de ce dépôt
 | Critère | Approche 1 : Python | Approche 2 : agent IA |
 |---|---|---|
 | Mise en route | Écrire, tester et documenter du code | Une consigne suffit |
-| Reproductibilité | Même commande, même résultat ; 133 tests automatisés | Dépend de l'outil, de la session et de la formulation |
+| Reproductibilité | Même commande, même résultat ; 193 tests automatisés | Dépend de l'outil, de la session et de la formulation |
 | Respect du `robots.txt` | Vérifié par le code avant chaque scraping | Non garanti : l'outil peut refuser ou ignorer la règle |
-| Collecte régulière | Toutes les 6 heures, par le Planificateur de tâches | Impossible sans intervention humaine |
+| Collecte régulière | Toutes les 6 heures, par Airflow | Impossible sans intervention humaine |
 | Contrôle de qualité | Règles explicites, testées sur des cas réels | Un résumé peut tronquer ou arrondir sans le dire |
 | Meilleur usage | Le pipeline de production | Explorer vite une source inconnue, générer un premier squelette |
 

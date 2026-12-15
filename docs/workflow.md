@@ -50,7 +50,10 @@ flowchart TD
     F --> G[(CSV consolidé<br/>data/processed)]
     G --> H[(Base SQL<br/>PostgreSQL)]
     G --> I[(Base NoSQL<br/>MongoDB)]
-    G --> J[Graphiques]
+    G --> J[Graphiques<br/>PNG et GIF animés]
+    G -. session Learner Lab .-> S3[(S3 input)]
+    S3 --> GA[Crawler Glue<br/>requête Athena]
+    GA --> S3O[(S3 output)]
     J --> Z([Fin : code de sortie 0])
 ```
 
@@ -64,6 +67,7 @@ Image : [`workflow/workflow.png`](workflow/workflow.png)
 4. **Flux.** Chaque mesure de demande est aussi publiée dans Kafka ; un consommateur indépendant la range dans MongoDB, à son rythme.
 5. **Secours.** Si une source ne répond pas, ou répond mal, le pipeline reprend son dernier fichier brut. S'il n'en existe aucun, il s'arrête avec le code de sortie 1.
 6. **Transformation.** Typage en DataFrame, contrôle de qualité qui signale sans supprimer, puis consolidation des trois sources en un tableau horaire.
-7. **Chargement.** Le tableau est écrit en CSV, puis enregistré dans une base SQL et une base NoSQL ; les graphiques sont redessinés.
+7. **Chargement.** Le tableau est écrit en CSV, puis enregistré dans une base SQL et une base NoSQL ; les graphiques sont redessinés, en image fixe et en animation.
+8. **Nuage.** Pendant une session AWS Learner Lab, le CSV est déposé dans S3, catalogué par un crawler Glue et interrogé avec Athena ; le résultat est publié dans un second bucket.
 
-Le code suit ce schéma pas à pas : `src/pipeline.py`, fonction `executer()`. Les étapes suivantes du cours (AWS, Airflow) viendront s'y brancher ; voir [le cours et le TP](cours-et-tp.md).
+Le code suit ce schéma pas à pas : `src/pipeline.py`, fonctions `extraire()`, `transformer()` et `executer()`. Toutes les 6 heures, Airflow déroule le même workflow, découpé en tâches : voir le [DAG](guide-technique.md#17-orchestration-avec-airflow) et [le cours et le TP](cours-et-tp.md).

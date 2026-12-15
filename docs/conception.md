@@ -54,12 +54,12 @@ Image : [`uml/architecture.png`](uml/architecture.png)
 
 ## 1. Cas d'utilisation
 
-Qui utilise le système et pour quoi faire. L'analyste lance le pipeline et lit ses résultats ; le Planificateur de tâches le lance toutes les 6 heures. La collecte **inclut** toujours la vérification du `robots.txt` pour la source scrapée, et le recours au fichier brut de secours **étend** la collecte seulement en cas de panne.
+Qui utilise le système et pour quoi faire. L'analyste lance le pipeline et lit ses résultats ; Airflow, ou à défaut le Planificateur de tâches, le lance toutes les 6 heures. La collecte **inclut** toujours la vérification du `robots.txt` pour la source scrapée, et le recours au fichier brut de secours **étend** la collecte seulement en cas de panne.
 
 ```mermaid
 flowchart LR
     Analyste(["👤 Analyste"])
-    Planif(["⏱ Planificateur de tâches"])
+    Planif(["⏱ Airflow ou Planificateur<br/>toutes les 6 heures"])
     HQ[["Hydro-Québec<br/>API"]]
     OM[["Open-Meteo<br/>API"]]
     WP[["Wikipédia<br/>site web"]]
@@ -431,7 +431,7 @@ Image : [`uml/activite-qualite.png`](uml/activite-qualite.png)
 
 ## 6. Déploiement
 
-Où chaque pièce s'exécute. Le pipeline tourne sur un poste Windows, lancé par le Planificateur de tâches, et appelle trois services en HTTPS. Les bases et Kafka tournent dans des conteneurs Docker. Le code part sur GitHub, où la chaîne CI le vérifie à chaque push. Pendant une session Learner Lab, `python mod_main.py aws` envoie le tableau consolidé vers S3, puis Glue et Athena. Airflow, dans son propre conteneur, peut remplacer le Planificateur de tâches : son DAG appelle les mêmes étapes Python, qui écrivent dans PostgreSQL et MongoDB avec psycopg et pymongo, et garde son historique dans une base PostgreSQL à part.
+Où chaque pièce s'exécute. Le pipeline tourne sur un poste Windows, lancé par Airflow ou par le Planificateur de tâches, et appelle trois services en HTTPS. Les bases et Kafka tournent dans des conteneurs Docker. Le code part sur GitHub, où la chaîne CI le vérifie à chaque push. Pendant une session Learner Lab, `python mod_main.py aws` envoie le tableau consolidé vers S3, puis Glue et Athena. Airflow, dans son propre conteneur, peut remplacer le Planificateur de tâches : son DAG appelle les mêmes étapes Python, qui écrivent dans PostgreSQL et MongoDB avec psycopg et pymongo, et garde son historique dans une base PostgreSQL à part.
 
 ```mermaid
 flowchart LR

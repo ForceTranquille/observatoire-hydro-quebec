@@ -12,7 +12,7 @@ Les règles que le projet s'impose avant et pendant chaque requête vers un site
 | Espacer les requêtes | Pause de 13, 15 ou 18 secondes, tirée au hasard, entre le `robots.txt` et la page | `pause_aleatoire()` |
 | S'identifier | `User-Agent` avec le nom du projet et un moyen de contact | `config.USER_AGENT` |
 | Rester honnête | Pas de proxy ni d'adresse IP tournante pour échapper à un blocage : un robot bloqué s'arrête | Choix documenté |
-| Limiter la fréquence | Quatre exécutions par jour au plus, une seule requête par source | Planificateur de tâches Windows |
+| Limiter la fréquence | Quatre exécutions par jour au plus, une seule requête par source | DAG Airflow `0 */6 * * *` (ou Planificateur de tâches Windows) |
 | Ne garder que l'utile | Cinq champs par centrale, la demande totale, la température | `COLONNES_UTILES`, `extraire_mesures()` |
 | Protéger les personnes | Aucune donnée personnelle : rien à anonymiser avant une jointure | — |
 | Citer les sources et respecter les licences | Hydro-Québec (CC BY-NC 4.0, usage non commercial), Wikipédia (CC BY-SA 4.0), Open-Meteo (CC BY 4.0) | README, section Les trois sources |
