@@ -1,0 +1,11 @@
+# Mesure de la couverture des tests (pytest --cov)
+[run]
+source = src
+
+[report]
+# Les blocs de lancement en ligne de commande ne sont pas exécutés par les tests
+exclude_lines =
+    pragma: no cover
+    if __name__ == .__main__.:
+show_missing = true
+skip_empty = true

@@ -16,8 +16,10 @@ data/processed/*
 .vscode/
 .idea/
 
-# Cache de pytest
+# Cache de pytest et mesure de la couverture
 .pytest_cache/
+.coverage
+couverture.xml
 
 # Journaux d'exécution
 logs/

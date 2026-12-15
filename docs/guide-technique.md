@@ -472,6 +472,10 @@ Les fonctions d'affichage sont dans `affichage.py` (`afficher_section()`, `affic
 
 Les échantillons des tests unitaires reprennent des valeurs réelles, modifiées pour couvrir les cas limites. Le fichier `tests/donnees/demande_reelle.json` est une vraie réponse d'Hydro-Québec, figée pour que les tests restent reproductibles.
 
+### Couverture
+
+`pytest -q --cov` mesure les lignes de `src/` exécutées par les tests (configuration dans `.coveragerc`). Sur le poste, sans PostgreSQL ni Airflow, le total est de 86 %. Les écarts viennent surtout de `pipeline.py` (affichage de `main()`, couvert par l'exécution réelle plutôt que par des tests), de `persistance.py` (chemins qui demandent un vrai PostgreSQL) et des deux DAG, chargés seulement quand Airflow est installé. Les blocs `if __name__ == "__main__":` sont exclus de la mesure.
+
 ## 14. Docker et intégration continue
 
 ### L'image du pipeline — `Dockerfile`
@@ -502,9 +506,9 @@ Les six étapes vues en classe, sur GitHub Actions :
 | 1. *Pull* | Le développeur part de la dernière version de `main` |
 | 2. *Push* | Un push ou une pull request sur `main` déclenche la chaîne |
 | 3. Serveur CI | Une machine Ubuntu de GitHub, avec un service PostgreSQL 16 jetable |
-| 4. *Build* | Installation de `requirements-dev.txt`, contrôle du code avec `flake8`, 194 tests (PostgreSQL compris ; les 3 tests d'Airflow sont sautés), construction de l'image Docker |
-| 5. Notification | Résumé dans l'onglet Actions ; courriel de GitHub si la chaîne échoue ; badge rouge ou vert dans le README |
-| 6. Livrable | Artefact téléchargeable : le rapport de tests (`rapport-tests.xml`) et l'exemple de tableau consolidé |
+| 4. *Build* | Installation de `requirements-dev.txt`, contrôle du code avec `flake8`, 194 tests (PostgreSQL compris ; les 3 tests d'Airflow sont sautés) avec la mesure de la couverture, construction de l'image Docker |
+| 5. Notification | Résumé dans l'onglet Actions, avec le pourcentage de couverture ; courriel de GitHub si la chaîne échoue ; badge rouge ou vert dans le README |
+| 6. Livrable | Artefact téléchargeable : le rapport de tests (`rapport-tests.xml`), le rapport de couverture (`couverture.xml`) et l'exemple de tableau consolidé |
 
 Le mot de passe du PostgreSQL de la chaîne est écrit en clair dans le fichier : c'est voulu, la base est créée pour la chaîne puis détruite, elle ne protège rien. Les vrais mots de passe restent dans `.env`, sur le poste.
 

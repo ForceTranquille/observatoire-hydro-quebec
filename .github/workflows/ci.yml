@@ -2,9 +2,9 @@
 #   1. pull          : le développeur part de la dernière version de main
 #   2. push          : un push ou une pull request sur main déclenche la chaîne
 #   3. serveur CI    : une machine Ubuntu de GitHub Actions, avec un vrai PostgreSQL
-#   4. build         : installation, contrôle du code, tests, image Docker
+#   4. build         : installation, contrôle du code, tests avec couverture, image Docker
 #   5. notification  : résumé dans l'onglet Actions ; GitHub envoie un courriel si la chaîne échoue
-#   6. livrable      : rapport de tests et exemple de livrable téléchargeables
+#   6. livrable      : rapports de tests et de couverture, exemple de livrable téléchargeables
 
 name: CI
 
@@ -63,8 +63,8 @@ jobs:
       - name: Contrôler le code (erreurs de syntaxe et noms indéfinis)
         run: flake8 src tests mod_main.py --count --select=E9,F63,F7,F82 --show-source --statistics
 
-      - name: Lancer les tests
-        run: pytest -q --junitxml=rapport-tests.xml
+      - name: Lancer les tests avec la couverture
+        run: pytest -q --junitxml=rapport-tests.xml --cov --cov-report=term --cov-report=xml:couverture.xml
 
       - name: Construire l'image Docker
         run: docker build --tag observatoire-hydro-quebec:${{ github.sha }} .
@@ -78,6 +78,7 @@ jobs:
           echo "|---|---|" >> "$GITHUB_STEP_SUMMARY"
           echo "| Commit | \`${GITHUB_SHA::7}\` |" >> "$GITHUB_STEP_SUMMARY"
           echo "| Résultat | ${{ job.status }} |" >> "$GITHUB_STEP_SUMMARY"
+          echo "| Couverture des tests | $(coverage report --format=total 2>/dev/null || echo ?) % |" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Publier le livrable
         if: always()
@@ -86,5 +87,6 @@ jobs:
           name: livrable-${{ github.sha }}
           path: |
             rapport-tests.xml
+            couverture.xml
             docs/exemple/observatoire_exemple.csv
           if-no-files-found: warn

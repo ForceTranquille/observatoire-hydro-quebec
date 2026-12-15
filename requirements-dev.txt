@@ -1,6 +1,7 @@
 # Outils de développement : tests et imitations des services (MongoDB, AWS)
 -r requirements.txt
 pytest
+pytest-cov
 mongomock
 moto[s3,glue,athena]
 flake8
