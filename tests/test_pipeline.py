@@ -33,6 +33,16 @@ def test_collecter_utilise_le_dernier_brut_en_cas_de_panne(tmp_path, caplog):
     assert "Test indisponible" in caplog.text
 
 
+def test_collecter_note_la_provenance_de_chaque_source(tmp_path):
+    sauvegarder_json({"ancien": True}, tmp_path, "secours", datetime(2026, 12, 13, 18, 0))
+    provenances = {}
+
+    collecter("Directe", lambda: {"valeur": 1}, "directe", dossier=tmp_path, provenances=provenances)
+    collecter("Secours", panne, "secours", dossier=tmp_path, provenances=provenances)
+
+    assert provenances == {"Directe": "en direct", "Secours": "secours : secours_20261213_1800.json"}
+
+
 def test_collecter_relance_l_erreur_sans_fichier_de_secours(tmp_path):
     with pytest.raises(ErreurCollecte, match="indisponible"):
         collecter("Test", panne, "test", dossier=tmp_path)
@@ -42,7 +52,7 @@ def test_collecter_relance_l_erreur_sans_fichier_de_secours(tmp_path):
 
 def test_main_retourne_1_et_journalise_si_le_pipeline_echoue(monkeypatch, caplog):
     monkeypatch.setattr(pipeline, "configurer_journal", lambda **_: None)
-    monkeypatch.setattr(pipeline, "executer", panne)
+    monkeypatch.setattr(pipeline, "executer", lambda bilan: panne())
 
     assert main() == 1
     assert "Pipeline arrêté" in caplog.text
@@ -50,7 +60,7 @@ def test_main_retourne_1_et_journalise_si_le_pipeline_echoue(monkeypatch, caplog
 
 def test_main_retourne_0_si_tout_va_bien(monkeypatch):
     monkeypatch.setattr(pipeline, "configurer_journal", lambda **_: None)
-    monkeypatch.setattr(pipeline, "executer", lambda: (pd.DataFrame(), Path("observatoire_test.csv")))
+    monkeypatch.setattr(pipeline, "executer", lambda bilan: (pd.DataFrame(), Path("observatoire_test.csv"), []))
     monkeypatch.setattr(pipeline, "generer_graphiques", lambda df: [])
 
     assert main() == 0
@@ -61,7 +71,7 @@ def test_main_reussit_meme_si_les_graphiques_echouent(monkeypatch, caplog):
         raise ValueError("matplotlib en panne")
 
     monkeypatch.setattr(pipeline, "configurer_journal", lambda **_: None)
-    monkeypatch.setattr(pipeline, "executer", lambda: (pd.DataFrame(), Path("observatoire_test.csv")))
+    monkeypatch.setattr(pipeline, "executer", lambda bilan: (pd.DataFrame(), Path("observatoire_test.csv"), []))
     monkeypatch.setattr(pipeline, "generer_graphiques", graphiques_en_panne)
 
     assert main() == 0

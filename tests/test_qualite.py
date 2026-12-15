@@ -1,8 +1,15 @@
 import logging
 
 import pandas as pd
+import pytest
 
-from src.qualite import controler_qualite, retirer_doublons, signaler_trous, signaler_variations_brusques
+from src.qualite import (
+    controler_qualite,
+    formater_duree,
+    retirer_doublons,
+    signaler_trous,
+    signaler_variations_brusques,
+)
 
 
 # Les vraies valeurs du 11 décembre 2026, autour de la chute de 10 h 45
@@ -78,6 +85,15 @@ def test_pas_de_variation_calculee_par_dessus_un_trou():
 
 
 # --- signaler_trous ---
+
+@pytest.mark.parametrize("duree, attendu", [
+    (pd.Timedelta(minutes=45), "45 min"),
+    (pd.Timedelta(hours=2), "2 h"),
+    (pd.Timedelta(hours=36, minutes=30), "36 h 30 min"),
+])
+def test_formater_duree_ecrit_la_duree_en_heures_et_minutes(duree, attendu):
+    assert formater_duree(duree) == attendu
+
 
 def test_signale_le_trou_dans_le_journal(caplog):
     nombre = signaler_trous(creer_df_avec_trou())

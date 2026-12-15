@@ -454,27 +454,45 @@ Les créneaux vides d'Hydro-Québec sont un comportement normal de la source : i
 
 ### La console du pipeline
 
-`python mod_main.py` appelle `configurer_journal(console=logging.WARNING)` : la console n'affiche pas le journal ligne par ligne, mais les six étapes du pipeline, chacune avec ses détails, et les avertissements à l'endroit où ils surviennent (préfixés par `!`). Le résumé de la demande suit.
+`python mod_main.py` branche le journal sur `GestionnaireConsole` (`affichage.py`, avec la bibliothèque `rich`). La console ne montre pas le journal ligne par ligne : un bandeau, les six étapes numérotées, une ligne `OK`, `WARN` ou `ERR` par résultat, le bilan, puis les tableaux de résultats. Les avertissements et les erreurs du journal s'affichent comme des lignes `WARN` et `ERR` à l'étape où ils surviennent.
 
 ```
-  [1/6] Collecte des sources
-        Demande       192 créneaux de 15 min · demande_20261214_1815.json
-        Météo         192 heures · meteo_20261214_1815.json
-        Centrales     63 centrales · centrales_20261214_1815.json
+╭───────────────────────────────────────────────────────────────────────────────────────────────╮
+│  OBSERVATOIRE HYDRO-QUÉBEC  v1.0.0                                                            │
+│  Demande d'électricité, météo et centrales : API, scraping, Kafka, SQL et NoSQL (420-C71-BB)  │
+╰───────────────────────────────────────────────────────────────────────────────────────────────╯
 
-  [3/6] Qualité et consolidation
-        ! Trou de 1 days 12:30:00 dans les données : du 11/12 à 11:30 au 13/12 à 00:00
-        ! Variation brusque de -4547 MW le 11/12 à 10:45 (seuil : 2000 MW)
-        Historique    20 fichiers bruts de demande combinés
-        Tableau       79 heures, du 10/12 00:00 au 14/12 18:00
-        Contrôle      1 heure signalée · 1 trou de collecte
+[1/6] Collecte des sources (API et scraping)
+  OK   Hydro-Québec (API)             | 192 créneaux de 15 min | en direct
+  WARN Open-Meteo, Montréal (API)     | 192 heures de température | secours : meteo_20261214_2316.json
+  OK   Wikipédia (scraping)           | 63 centrales | 36 778 MW | en direct
 
-  [5/6] Bases de données
-        PostgreSQL    79 heures et 63 centrales enregistrées
-        MongoDB       79 heures et 63 centrales enregistrées
+[3/6] Contrôle de qualité et consolidation
+  WARN qualite                        | Trou de 36 h 30 min dans les données : du 11/12 à 11:30 au 13/12 à 00:00
+  WARN qualite                        | Variation brusque de -4547 MW le 11/12 à 10:45 (seuil : 2000 MW)
+  OK   Historique                     | 9 fichiers bruts de demande combinés
+  OK   Tableau horaire                | 84 heures | du 10/12 00:00 au 14/12 23:00
+  WARN Contrôle de qualité            | 1 heure signalée | 1 trou de collecte | aucune mesure supprimée
+
+[5/6] Bases de données : PostgreSQL (SQL) et MongoDB (NoSQL)
+  OK   PostgreSQL                     | 84 heures et 63 centrales enregistrées
+  OK   MongoDB                        | 84 heures et 63 centrales enregistrées
+
+Terminé en 23 s — Sources en direct : 2 sur 3 | Kafka : 84 mesures | Bases : 2 sur 2 | Avertissements : 3 | Erreurs : 0
 ```
 
-Les fonctions d'affichage sont dans `affichage.py` (`afficher_section()`, `afficher_detail()`), et `enregistrer_dans_les_bases()` retourne l'état de chaque base (`ok`, `sautée` ou `erreur`) pour la section 5. Les commandes `consommer` et `aws`, et les tâches Airflow, gardent le journal complet dans la console.
+Suivent trois tableaux encadrés : les chiffres clés (période, moyenne, plus haute et plus basse demande, part de la capacité à la pointe, heures signalées), la demande moyenne par heure avec ses barres et ses deux pointes, et les cinq plus grandes centrales avec le total.
+
+| Fonction (`affichage.py`) | Rôle |
+|---|---|
+| `afficher_entete()` | Le bandeau, avec la version tirée de `src/__init__.py` |
+| `afficher_section(numero, total, nom)` | Ouvre une étape : `[3/6] Nom` |
+| `afficher_ligne(statut, libelle, texte)` | Une ligne `OK`, `WARN` ou `ERR`, alignée en colonnes ; compte les statuts pour le bilan |
+| `GestionnaireConsole` | Gestionnaire de journal qui affiche les `WARNING` et `ERROR` comme des lignes `WARN` et `ERR` ; un message journalisé avec `extra={"console": False}` reste dans le fichier sans s'afficher |
+| `afficher_bilan(duree, morceaux)` | La ligne de fin |
+| `afficher_resume(df, …, centrales)` | Les tableaux de résultats |
+
+`collecter()` note la provenance de chaque source (en direct ou fichier de secours) et `enregistrer_dans_les_bases()` retourne l'état de chaque base (`ok`, `sautée` ou `erreur`) : c'est ce qui donne les lignes des étapes 1 et 5. Les commandes `consommer` et `aws`, et les tâches Airflow, gardent le journal complet dans la console.
 
 ## 13. Tests
 
@@ -486,20 +504,20 @@ Les fonctions d'affichage sont dans `affichage.py` (`afficher_section()`, `affic
 | `test_scraping_centrales.py` | 17 | Nettoyage des nombres (6 cas paramétrés), choix du tableau, notes, ligne incomplète, refus du `robots.txt`, pause aléatoire et son ordre |
 | `test_stockage.py` | 11 | Noms datés, création des dossiers, aller-retour JSON et CSV, accents, dernier fichier |
 | `test_transformation.py` | 12 | Créneaux vides, types, tri, enrichissement, météo |
-| `test_qualite.py` | 11 | Doublons, chute du 11 décembre, trou de 36 heures, tri préalable |
+| `test_qualite.py` | 14 | Doublons, chute du 11 décembre, trou de 36 heures, durée lisible, tri préalable |
 | `test_fusion.py` | 6 | Moyenne horaire, heures incomplètes, propagation de l'anomalie, jointure |
 | `test_modele.py` | 5 | Valeurs par défaut, aller-retour JSON, capacité totale |
 | `test_persistance.py` | 13 | Création des tables, mise à jour sans doublon en SQL et en NoSQL, contraintes `CHECK`, transaction annulée, base non configurée, panne d'une base |
-| `test_pipeline.py` | 11 | Fichier de secours, absence de secours, codes de sortie, graphiques en panne, accords au pluriel, trous du tableau horaire, sérialisation des centrales |
+| `test_pipeline.py` | 12 | Fichier de secours, provenance de chaque source, absence de secours, codes de sortie, graphiques en panne, accords au pluriel, trous du tableau horaire, sérialisation des centrales |
 | `test_flux.py` | 15 | Messages et clés, confirmation, Kafka absent ou en panne, rangement dans MongoDB, relecture sans doublon, offsets, commandes de `mod_main.py`, dont `aws` |
 | `test_etl_aws.py` | 17 | Buckets existants ou créés, dépôt sans BOM et remplacé, crawler prêt, en échec ou trop lent, requête Athena réussie ou refusée, chaîne complète, identifiants absents, piste selon l'erreur |
 | `test_orchestration.py` | 21 | Lecture des zones de fichiers, chemin du CSV en texte pour le XCom, tâches sautées sans Kafka ou sans AWS, échec quand Kafka n'a pas tout reçu, piste d'erreur AWS, identifiants illisibles, ordre des tâches des deux DAG, règle de la tâche `fin`, `collecter()` et `imprimer()` (avec Airflow seulement) |
 | `test_graphiques.py` | 15 | Jours complets, heures de nuit, pente connue, trois images créées, cas sans données, trois GIF créés, une image par heure, pause finale, aucun GIF sans animation |
-| `test_affichage.py` | 7 | Format des MW, barres, pointes, DataFrame vide |
-| `test_journal.py` | 4 | Fichier, niveau et message, détails de Kafka masqués, console réduite aux avertissements |
+| `test_affichage.py` | 11 | Format des MW et des nombres, barres, pointes, lignes OK / WARN / ERR, gestionnaire de console, tableau des centrales, DataFrame vide |
+| `test_journal.py` | 5 | Fichier, niveau et message, détails de Kafka masqués, console réduite aux avertissements, gestionnaire de console fourni |
 | `test_donnees_reelles.py` | 6 | Vrai fichier figé : conformité, pas de trou, plage réaliste |
 | `test_integration.py` | 3 | Sources en direct, exclus par défaut |
-| **Total** | **197** | |
+| **Total** | **206** | |
 
 Les échantillons des tests unitaires reprennent des valeurs réelles, modifiées pour couvrir les cas limites. Le fichier `tests/donnees/demande_reelle.json` est une vraie réponse d'Hydro-Québec, figée pour que les tests restent reproductibles.
 
@@ -543,7 +561,7 @@ Les six étapes vues en classe, sur GitHub Actions :
 | 1. *Pull* | Le développeur part de la dernière version de `main` |
 | 2. *Push* | Un push ou une pull request sur `main` déclenche la chaîne |
 | 3. Serveur CI | Une machine Ubuntu de GitHub, avec un service PostgreSQL 16 jetable |
-| 4. *Build* | Installation de `requirements-dev.txt`, contrôle du code avec `flake8`, 194 tests (PostgreSQL compris ; les 3 tests d'Airflow sont sautés) avec la mesure de la couverture, construction de l'image Docker |
+| 4. *Build* | Installation de `requirements-dev.txt`, contrôle du code avec `flake8`, 203 tests (PostgreSQL compris ; les 3 tests d'Airflow sont sautés) avec la mesure de la couverture, construction de l'image Docker |
 | 5. Notification | Résumé dans l'onglet Actions, avec le pourcentage de couverture ; courriel de GitHub si la chaîne échoue ; badge rouge ou vert dans le README |
 | 6. Livrable | Artefact téléchargeable : le rapport de tests (`rapport-tests.xml`), le rapport de couverture (`couverture.xml`) et l'exemple de tableau consolidé |
 

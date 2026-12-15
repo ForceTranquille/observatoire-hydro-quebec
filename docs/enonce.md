@@ -10,7 +10,7 @@ Tout ce que l'énoncé du TP demande, au même endroit : la conformité de chaqu
 |---|---|---|
 | 1. Travail individuel ou en équipe de 2 ou 3 | Travail individuel | — |
 | 2. Collecte par web scraping et par appels d'API | `src/collecte/scraping_centrales.py` ; `src/collecte/api_demande.py`, `src/collecte/api_meteo.py` | `tests/test_scraping_centrales.py`, `test_api_demande.py`, `test_api_meteo.py` |
-| 2. Approche 1 : programmation Python | Tout le dépôt | `pytest -q` : 194 tests sans Internet |
+| 2. Approche 1 : programmation Python | Tout le dépôt | `pytest -q` : 203 tests sans Internet |
 | 2. Approche 2 : outil ou agent IA | [Approche 2](#4-approche-2--un-agent-ia) : essais et comparaison | — |
 | 3. Notation et workflow, décrits avant le code | [Workflow](#2-workflow-de-la-collecte) | — |
 | 4.a.i Domaine d'intérêt | Énergie électrique au Québec ([besoins](#1-besoins-en-données)) | — |
@@ -196,7 +196,7 @@ L'énoncé demande deux approches. L'approche 1 est le code Python de ce dépôt
 | Critère | Approche 1 : Python | Approche 2 : agent IA |
 |---|---|---|
 | Mise en route | Écrire, tester et documenter du code | Une consigne suffit |
-| Reproductibilité | Même commande, même résultat ; 197 tests automatisés | Dépend de l'outil, de la session et de la formulation |
+| Reproductibilité | Même commande, même résultat ; 206 tests automatisés | Dépend de l'outil, de la session et de la formulation |
 | Respect du `robots.txt` | Vérifié par le code avant chaque scraping | Non garanti : l'outil peut refuser ou ignorer la règle |
 | Collecte régulière | Toutes les 6 heures, par Airflow | Impossible sans intervention humaine |
 | Contrôle de qualité | Règles explicites, testées sur des cas réels | Un résumé peut tronquer ou arrondir sans le dire |
@@ -391,7 +391,7 @@ Les notions vues en classe dans le cours 420-C71-BB, séance par séance, et l'e
 | Notion | Dans le projet | Statut |
 |---|---|---|
 | Git et GitHub : dépôt local, *commit*, *push*, branche `main` | Le projet est versionné sur GitHub depuis sa première ligne | ✅ |
-| Chaîne CI en six étapes : *pull*, *push*, serveur CI, *build*, notification, livrable | `.github/workflows/ci.yml` : `flake8`, 194 tests contre un PostgreSQL jetable, image Docker, résumé, rapport de tests en artefact | ✅ |
+| Chaîne CI en six étapes : *pull*, *push*, serveur CI, *build*, notification, livrable | `.github/workflows/ci.yml` : `flake8`, 203 tests contre un PostgreSQL jetable, image Docker, résumé, rapport de tests en artefact | ✅ |
 | CI puis CD : du développement à la production | La CI tourne à chaque push ; le chargement vers AWS se lance à la main, car les identifiants du Learner Lab expirent à chaque session | ✅ |
 | Orchestration avec Airflow : workflow, DAG, opérateurs (`BashOperator`, `PythonOperator`), dépendances | `orchestration/dag_observatoire.py` : neuf tâches, du `BashOperator` de démarrage au `BashOperator` de fin, avec l'extraction, la transformation et le chargement (PostgreSQL et MongoDB avec Python, graphiques, AWS) et le flux Kafka, toutes les 6 heures. Voir le [guide technique](guide-technique.md#17-orchestration-avec-airflow) | ✅ |
 | Travail Airflow : comparer 3 ou 4 outils d'orchestration, puis T1 → T2 → T3 dans un conteneur Docker | [Orchestration](enonce.md#5-travail-airflow) : Airflow, Prefect, Luigi et NiFi comparés ; `orchestration/dag_travail_airflow.py` : T1 et T3 en `BashOperator`, T2 `imprimer()` → `collecter()` en `PythonOperator`, validé dans l'interface web | ✅ |

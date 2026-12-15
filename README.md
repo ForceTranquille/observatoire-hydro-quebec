@@ -5,7 +5,7 @@
 **Un pipeline de collecte qui réunit trois sources ouvertes pour comprendre quand et pourquoi le Québec consomme le plus d'électricité.**
 
 [![CI](https://github.com/ForceTranquille/observatoire-hydro-quebec/actions/workflows/ci.yml/badge.svg)](https://github.com/ForceTranquille/observatoire-hydro-quebec/actions/workflows/ci.yml)
-[![Tests](https://img.shields.io/badge/tests-197-2EA44F?logo=pytest&logoColor=white)](docs/guide-technique.md#13-tests)
+[![Tests](https://img.shields.io/badge/tests-206-2EA44F?logo=pytest&logoColor=white)](docs/guide-technique.md#13-tests)
 [![Couverture](https://img.shields.io/badge/couverture-88%25-2EA44F?logo=pytest&logoColor=white)](docs/guide-technique.md#couverture)
 [![Python 3.11+](https://img.shields.io/badge/Python-3.11%2B-3776AB?logo=python&logoColor=white)](https://www.python.org)
 [![Documentation](https://img.shields.io/badge/documentation-site_web-0B3D6B)](https://forcetranquille.github.io/observatoire-hydro-quebec/)

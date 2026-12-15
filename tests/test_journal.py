@@ -56,3 +56,24 @@ def test_la_console_peut_ne_montrer_que_les_avertissements(tmp_path, capsys):
     for handler in list(racine.handlers):
         racine.removeHandler(handler)
         handler.close()
+
+
+def test_un_gestionnaire_de_console_peut_remplacer_la_sortie_standard(tmp_path):
+    recus = []
+
+    class Collecteur(logging.Handler):
+        def emit(self, record):
+            recus.append(record.getMessage())
+
+    collecteur = Collecteur(logging.WARNING)
+    configurer_journal(dossier=tmp_path, nom_fichier="test.log", sortie=collecteur)
+    logging.getLogger("src.test").info("Détail technique")
+    logging.getLogger("src.test").warning("Source indisponible")
+
+    assert recus == ["Source indisponible"]
+    assert "Détail technique" in (tmp_path / "test.log").read_text(encoding="utf-8")
+
+    racine = logging.getLogger()
+    for handler in list(racine.handlers):
+        racine.removeHandler(handler)
+        handler.close()

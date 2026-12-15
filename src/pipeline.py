@@ -4,7 +4,18 @@ import time
 
 import pandas as pd
 
-from src.affichage import afficher_detail, afficher_entete, afficher_resume, afficher_section, titre
+from src.affichage import (
+    GestionnaireConsole,
+    afficher_bilan,
+    afficher_entete,
+    afficher_ligne,
+    afficher_resume,
+    afficher_section,
+    compteur,
+    console,
+    formater_mw,
+    formater_nombre,
+)
 from src.collecte.api_demande import telecharger_demande
 from src.collecte.api_meteo import telecharger_meteo
 from src.collecte.erreurs import ErreurCollecte
@@ -24,17 +35,25 @@ from src.transformation import ajouter_colonnes_calendrier, extraire_mesures, me
 log = logging.getLogger(__name__)
 
 
-def collecter(nom, telecharger, prefixe, dossier=DOSSIER_RAW):
-    """Télécharge une source et sauvegarde le brut. En cas de panne, se rabat sur le dernier fichier brut."""
+def collecter(nom, telecharger, prefixe, dossier=DOSSIER_RAW, provenances=None):
+    """Télécharge une source et sauvegarde le brut. En cas de panne, se rabat sur le dernier fichier brut.
+
+    Si `provenances` est un dictionnaire, on y note pour la source « en direct » ou le nom du fichier de secours.
+    """
     try:
         donnees = telecharger()
         sauvegarder_json(donnees, dossier, prefixe)
+        if provenances is not None:
+            provenances[nom] = "en direct"
         return donnees
     except ErreurCollecte:
         secours = dernier_fichier(dossier, prefixe)
         if secours is None:
             raise
-        log.warning("%s indisponible : utilisation du dernier fichier brut %s", nom, secours.name)
+        log.warning("%s indisponible : utilisation du dernier fichier brut %s", nom, secours.name,
+                    extra={"console": False})
+        if provenances is not None:
+            provenances[nom] = f"secours : {secours.name}"
         return lire_json(secours)
 
 
@@ -49,11 +68,11 @@ def charger_historique_demande(dossier=DOSSIER_RAW):
     return pd.concat(vers_dataframe(extraire_mesures(lire_json(fichier))) for fichier in fichiers)
 
 
-def extraire():
+def extraire(provenances=None):
     """Extraction : collecte les trois sources et sauvegarde le brut. Retourne demande, météo et centrales."""
-    demande_brute = collecter("Demande", telecharger_demande, "demande")
-    meteo_brute = collecter("Météo", telecharger_meteo, "meteo")
-    brutes = collecter("Centrales", telecharger_centrales, "centrales")
+    demande_brute = collecter("Demande", telecharger_demande, "demande", provenances=provenances)
+    meteo_brute = collecter("Météo", telecharger_meteo, "meteo", provenances=provenances)
+    brutes = collecter("Centrales", telecharger_centrales, "centrales", provenances=provenances)
     return demande_brute, meteo_brute, [Centrale.depuis_dict(brute) for brute in brutes]
 
 
@@ -70,6 +89,11 @@ def transformer(meteo_brute, centrales):
 
 ETAPES = 6  # collecte, flux, qualité et consolidation, fichier, bases, graphiques
 
+RAISONS_BASE_SAUTEE = {
+    "PostgreSQL": "POSTGRES_PASSWORD n'est pas défini dans .env",
+    "MongoDB": "MONGODB_URI n'est pas défini dans .env",
+}
+
 
 def compter_trous_horaires(final):
     """Compte les interruptions de plus d'une heure dans le tableau horaire."""
@@ -81,88 +105,107 @@ def accorder(nombre, singulier, pluriel):
     return singulier if nombre < 2 else pluriel
 
 
-def nom_dernier_brut(prefixe, dossier=DOSSIER_RAW):
-    """Nom du fichier brut le plus récent d'une source, pour l'affichage."""
-    chemin = dernier_fichier(dossier, prefixe)
-    return chemin.name if chemin else "aucun fichier"
+def executer(bilan=None):
+    """Enchaîne et affiche toutes les étapes. Retourne le tableau final, le chemin du CSV et les centrales.
 
-
-def executer():
-    """Enchaîne toutes les étapes, les affiche une à une et retourne le tableau final et le chemin du CSV."""
+    Si `bilan` est un dictionnaire, on y range les compteurs de la ligne de fin (sources, Kafka, bases).
+    """
+    bilan = {} if bilan is None else bilan
     log.info("===== Début du pipeline =====")
 
     # 1. Collecte des trois sources, avec sauvegarde du brut
-    afficher_section(1, ETAPES, "Collecte des sources")
-    demande_brute, meteo_brute, centrales = extraire()
-    afficher_detail("Demande", f"{len(demande_brute['details'])} créneaux de 15 min · {nom_dernier_brut('demande')}")
-    afficher_detail("Météo", f"{len(meteo_brute['hourly']['time'])} heures · {nom_dernier_brut('meteo')}")
-    afficher_detail("Centrales", f"{len(centrales)} centrales · {nom_dernier_brut('centrales')}")
+    afficher_section(1, ETAPES, "Collecte des sources (API et scraping)")
+    provenances = {}
+    demande_brute, meteo_brute, centrales = extraire(provenances)
+    capacite = sum(centrale.puissance_mw for centrale in centrales)
+    lignes = {
+        "Demande": ("Hydro-Québec (API)", f"{len(demande_brute['details'])} créneaux de 15 min"),
+        "Météo": ("Open-Meteo, Montréal (API)", f"{len(meteo_brute['hourly']['time'])} heures de température"),
+        "Centrales": ("Wikipédia (scraping)", f"{len(centrales)} centrales | {formater_mw(capacite)}"),
+    }
+    for nom, (libelle, texte) in lignes.items():
+        provenance = provenances.get(nom, "en direct")
+        afficher_ligne("OK" if provenance == "en direct" else "WARN", libelle, f"{texte} | {provenance}")
+    bilan["sources"] = sum(provenance == "en direct" for provenance in provenances.values())
 
     # 2. Collecte en flux : chaque mesure de demande est aussi publiée dans Kafka
-    afficher_section(2, ETAPES, "Collecte en flux (Kafka)")
+    afficher_section(2, ETAPES, "Kafka : producteur vers le sujet hydro-quebec.demande")
     mesures = vers_dataframe(extraire_mesures(demande_brute))
     publiees = diffuser_demande(mesures)
-    if KAFKA_SERVEURS:
-        afficher_detail("Publiées", f"{publiees} mesures sur {len(mesures)}, sujet hydro-quebec.demande")
-    else:
-        afficher_detail("Sautée", "KAFKA_SERVEURS n'est pas défini")
+    bilan["kafka"] = publiees
+    if not KAFKA_SERVEURS:
+        afficher_ligne("WARN", "Producteur", "sauté : KAFKA_SERVEURS n'est pas défini")
+    elif publiees:
+        afficher_ligne("OK", "Producteur", f"{formater_nombre(publiees)} mesures publiées sur {len(mesures)}")
 
-    # 3. Qualité, consolidation et sauvegarde du CSV
-    afficher_section(3, ETAPES, "Qualité et consolidation")
+    # 3. Qualité et consolidation
+    afficher_section(3, ETAPES, "Contrôle de qualité et consolidation")
     final, chemin = transformer(meteo_brute, centrales)
     nb_bruts = len(list(DOSSIER_RAW.glob("demande_*.json")))
-    mot = accorder(nb_bruts, "fichier brut", "fichiers bruts")
-    afficher_detail("Historique", f"{nb_bruts} {mot} de demande combinés")
+    fichiers = accorder(nb_bruts, "fichier brut", "fichiers bruts")
+    afficher_ligne("OK", "Historique", f"{nb_bruts} {fichiers} de demande combinés")
     debut, fin = final["date"].min(), final["date"].max()
-    afficher_detail("Tableau", f"{len(final)} heures, du {debut:%d/%m %H:%M} au {fin:%d/%m %H:%M}")
+    afficher_ligne("OK", "Tableau horaire", f"{len(final)} heures | du {debut:%d/%m %H:%M} au {fin:%d/%m %H:%M}")
     signalees, trous = int(final["anomalie"].sum()), compter_trous_horaires(final)
-    afficher_detail("Contrôle", f"{signalees} {accorder(signalees, 'heure signalée', 'heures signalées')} · "
-                                f"{trous} {accorder(trous, 'trou', 'trous')} de collecte")
+    afficher_ligne("WARN" if signalees or trous else "OK", "Contrôle de qualité",
+                   f"{signalees} {accorder(signalees, 'heure signalée', 'heures signalées')} | "
+                   f"{trous} {accorder(trous, 'trou', 'trous')} de collecte | aucune mesure supprimée")
 
+    # 4. Le fichier consolidé
     afficher_section(4, ETAPES, "Fichier consolidé")
-    afficher_detail("CSV", f"data/processed/{chemin.name} ({len(final)} lignes)")
+    afficher_ligne("OK", "CSV", f"data/processed/{chemin.name} | {len(final)} lignes")
 
-    # 4. Persistance dans une base SQL (PostgreSQL) et une base NoSQL (MongoDB)
-    afficher_section(5, ETAPES, "Bases de données")
-    etat = enregistrer_dans_les_bases(final, centrales)
+    # 5. Persistance dans une base SQL (PostgreSQL) et une base NoSQL (MongoDB)
+    afficher_section(5, ETAPES, "Bases de données : PostgreSQL (SQL) et MongoDB (NoSQL)")
+    with console.status("Enregistrement dans les bases..."):
+        etat = enregistrer_dans_les_bases(final, centrales)
     for base, valeur in etat.items():
-        texte = f"{len(final)} heures et {len(centrales)} centrales enregistrées" if valeur == "ok" else valeur
-        afficher_detail(base, texte)
+        if valeur == "ok":
+            afficher_ligne("OK", base, f"{len(final)} heures et {len(centrales)} centrales enregistrées")
+        elif valeur == "sautée":
+            afficher_ligne("WARN", base, f"sautée : {RAISONS_BASE_SAUTEE[base]}")
+        else:
+            afficher_ligne("ERR", base, "enregistrement impossible, voir le journal")
+    bilan["bases"] = sum(valeur == "ok" for valeur in etat.values())
 
     log.info("===== Pipeline terminé : %d heures dans %s =====", len(final), chemin.name)
-    return final, chemin
+    return final, chemin, centrales
 
 
 def main():
     """Point d'entrée : retourne 0 si tout s'est bien passé, 1 sinon.
 
-    La console montre chaque étape avec ses détails et ses avertissements, puis le résumé ;
+    La console montre chaque étape avec ses lignes OK, WARN ou ERR, le bilan, puis les tableaux de résultats ;
     le journal complet, ligne par ligne, va dans logs/pipeline.log.
     """
     debut = time.perf_counter()
-    configurer_journal(console=logging.WARNING)
+    configurer_journal(sortie=GestionnaireConsole())
     afficher_entete()
-    titre("Exécution")
 
+    bilan = {}
     try:
-        final, chemin = executer()
+        final, chemin, centrales = executer(bilan)
     except ErreurCollecte as erreur:
         log.critical("Pipeline arrêté : %s", erreur)
         return 1
 
     # Les graphiques sont un bonus : s'ils échouent, le CSV est déjà sauvegardé et la collecte reste réussie
-    afficher_section(6, ETAPES, "Graphiques")
+    afficher_section(6, ETAPES, "Graphiques (PNG fixe et GIF animé)")
     try:
-        images = generer_graphiques(final)
-        afficher_detail("Images", ", ".join(image.stem for image in images))
-        afficher_detail("Formats", "PNG fixe et GIF animé, dans docs/captures")
+        for image in generer_graphiques(final):
+            afficher_ligne("OK", image.stem, f"docs/captures/{image.name} et .gif")
     except Exception:
         log.exception("Graphiques non générés")
 
-    print()
-    afficher_detail("Durée", f"{time.perf_counter() - debut:.0f} s")
-    afficher_detail("Journal", f"{DOSSIER_LOGS.name}/pipeline.log")
-    afficher_resume(final, chemin.name, entete=False)
+    afficher_bilan(time.perf_counter() - debut, [
+        f"Sources en direct : {bilan.get('sources', 0)} sur 3",
+        f"Kafka : {bilan['kafka']} mesures" if bilan.get("kafka") else "Kafka : sauté",
+        f"Bases : {bilan.get('bases', 0)} sur 2",
+        f"Avertissements : {compteur['WARN']}",
+        f"Erreurs : {compteur['ERR']}",
+    ])
+    console.print(f"Journal complet : {DOSSIER_LOGS.name}/pipeline.log")
+    afficher_resume(final, chemin.name, centrales=centrales, entete=False)
     return 0
 
 

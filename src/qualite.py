@@ -21,6 +21,15 @@ def retirer_doublons(df):
     return df.reset_index(drop=True)
 
 
+def formater_duree(duree):
+    """Écrit une durée comme « 36 h 30 min », « 2 h » ou « 45 min »."""
+    minutes = round(duree.total_seconds() / 60)
+    heures, minutes = divmod(minutes, 60)
+    if not heures:
+        return f"{minutes} min"
+    return f"{heures} h {minutes:02d} min" if minutes else f"{heures} h"
+
+
 def signaler_trous(df):
     """Écrit un avertissement pour chaque interruption de plus de 15 minutes dans la série."""
     ecarts = df["date"].diff()
@@ -30,7 +39,7 @@ def signaler_trous(df):
         debut = df.loc[index - 1, "date"]
         log.warning(
             "Trou de %s dans les données : du %s au %s",
-            ecarts[index], debut.strftime("%d/%m à %H:%M"), ligne["date"].strftime("%d/%m à %H:%M"),
+            formater_duree(ecarts[index]), debut.strftime("%d/%m à %H:%M"), ligne["date"].strftime("%d/%m à %H:%M"),
         )
 
     return len(trous)
