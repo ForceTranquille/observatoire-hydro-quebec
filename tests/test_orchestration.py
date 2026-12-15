@@ -140,10 +140,10 @@ def test_charger_relit_le_csv_et_les_centrales(monkeypatch, consolide):
     monkeypatch.setattr(etapes, "lire_centrales", lambda: [Centrale(nom="Beauharnois", puissance_mw=1903.0)])
     recu = {}
 
-    def persister(df, centrales):
+    def enregistrer_dans_les_bases(df, centrales):
         recu["df"], recu["centrales"] = df, centrales
 
-    monkeypatch.setattr(etapes, "persister", persister)
+    monkeypatch.setattr(etapes, "enregistrer_dans_les_bases", enregistrer_dans_les_bases)
 
     etapes.charger(str(consolide))
 
@@ -181,10 +181,10 @@ def test_publier_aws_lance_l_etl(monkeypatch, consolide):
     monkeypatch.setattr(etapes.boto3, "client", lambda service, region_name: service)
     recu = {}
 
-    def executer(chemin, s3, glue, athena):
+    def executer_etl_aws(chemin, s3, glue, athena):
         recu.update(chemin=chemin, clients=(s3, glue, athena))
 
-    monkeypatch.setattr(etapes.etl_aws, "executer", executer)
+    monkeypatch.setattr(etapes.etl_aws, "executer_etl_aws", executer_etl_aws)
 
     assert etapes.publier_aws(str(consolide)) is True
     assert recu["chemin"] == consolide
@@ -198,7 +198,7 @@ def test_publier_aws_donne_une_piste_en_cas_d_erreur(monkeypatch, consolide):
     def jeton_expire(*args):
         raise ClientError({"Error": {"Code": "ExpiredToken", "Message": "expired"}}, "PutObject")
 
-    monkeypatch.setattr(etapes.etl_aws, "executer", jeton_expire)
+    monkeypatch.setattr(etapes.etl_aws, "executer_etl_aws", jeton_expire)
 
     with pytest.raises(ErreurEtape, match="piste"):
         etapes.publier_aws(str(consolide))

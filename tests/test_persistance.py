@@ -15,7 +15,7 @@ from src.persistance import (
     enregistrer_nosql,
     enregistrer_sql,
     lire_sql,
-    persister,
+    enregistrer_dans_les_bases,
     vers_enregistrements,
 )
 
@@ -148,33 +148,33 @@ def test_sans_adresse_mongodb_l_ecriture_est_sautee(caplog):
     assert "MONGODB_URI n'est pas défini" in caplog.text
 
 
-# --- persister ---
+# --- enregistrer_dans_les_bases ---
 
-def test_persister_saute_postgresql_sans_mot_de_passe(base_mongo, caplog, monkeypatch):
+def test_enregistrer_dans_les_bases_saute_postgresql_sans_mot_de_passe(base_mongo, caplog, monkeypatch):
     caplog.set_level(logging.INFO)
     monkeypatch.setattr(persistance, "enregistrer_sql", lambda *args: pytest.fail("PostgreSQL appelé"))
 
-    etat = persister(tableau(), CENTRALES, {**POSTGRES, "password": None}, base_mongo)
+    etat = enregistrer_dans_les_bases(tableau(), CENTRALES, {**POSTGRES, "password": None}, base_mongo)
 
     assert etat == {"PostgreSQL": "sautée", "MongoDB": "ok"}
     assert "POSTGRES_PASSWORD n'est pas défini" in caplog.text
     assert base_mongo["demande_horaire"].count_documents({}) == 2
 
 
-def test_persister_continue_si_postgresql_echoue(base_mongo, caplog, monkeypatch):
+def test_enregistrer_dans_les_bases_continue_si_postgresql_echoue(base_mongo, caplog, monkeypatch):
     def panne(*args):
         raise psycopg.OperationalError("serveur injoignable")
 
     monkeypatch.setattr(persistance, "enregistrer_sql", panne)
 
-    etat = persister(tableau(), CENTRALES, {**POSTGRES, "password": "x"}, base_mongo)
+    etat = enregistrer_dans_les_bases(tableau(), CENTRALES, {**POSTGRES, "password": "x"}, base_mongo)
 
     assert etat == {"PostgreSQL": "erreur", "MongoDB": "ok"}
     assert "SQL : enregistrement impossible" in caplog.text
     assert base_mongo["demande_horaire"].count_documents({}) == 2
 
 
-def test_persister_continue_si_mongodb_echoue(caplog, monkeypatch):
+def test_enregistrer_dans_les_bases_continue_si_mongodb_echoue(caplog, monkeypatch):
     ecritures_sql = []
 
     def panne(*args):
@@ -183,15 +183,15 @@ def test_persister_continue_si_mongodb_echoue(caplog, monkeypatch):
     monkeypatch.setattr(persistance, "enregistrer_sql", lambda *args: ecritures_sql.append(args))
     monkeypatch.setattr(persistance, "enregistrer_nosql", panne)
 
-    etat = persister(tableau(), CENTRALES, {**POSTGRES, "password": "x"}, mongomock.MongoClient()["test"])
+    etat = enregistrer_dans_les_bases(tableau(), CENTRALES, {**POSTGRES, "password": "x"}, mongomock.MongoClient()["test"])
 
     assert etat == {"PostgreSQL": "ok", "MongoDB": "erreur"}
     assert "NoSQL : enregistrement impossible" in caplog.text
     assert len(ecritures_sql) == 1
 
 
-def test_persister_ecrit_dans_les_deux_bases(postgres, base_mongo):
-    persister(tableau(), CENTRALES, postgres, base_mongo)
+def test_enregistrer_dans_les_bases_ecrit_dans_les_deux_bases(postgres, base_mongo):
+    enregistrer_dans_les_bases(tableau(), CENTRALES, postgres, base_mongo)
 
     assert len(lire_sql("SELECT * FROM demande_horaire", parametres=postgres)) == 2
     assert base_mongo["demande_horaire"].count_documents({}) == 2

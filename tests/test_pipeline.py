@@ -82,11 +82,11 @@ def test_telecharger_centrales_serialise_les_objets_en_dictionnaires(monkeypatch
 # --- affichage des étapes ---
 
 @pytest.mark.parametrize("nombre, attendu", [(0, "trou"), (1, "trou"), (2, "trous")])
-def test_pluriel_accorde_a_partir_de_deux(nombre, attendu):
-    assert pipeline.pluriel(nombre, "trou", "trous") == attendu
+def test_accorder_accorde_a_partir_de_deux(nombre, attendu):
+    assert pipeline.accorder(nombre, "trou", "trous") == attendu
 
 
-def test_trous_horaires_compte_les_ecarts_de_plus_d_une_heure():
+def test_compter_trous_horaires_compte_les_ecarts_de_plus_d_une_heure():
     dates = pd.to_datetime(["2026-12-11 10:00", "2026-12-11 11:00", "2026-12-13 00:00", "2026-12-13 01:00"])
 
-    assert pipeline.trous_horaires(pd.DataFrame({"date": dates})) == 1
+    assert pipeline.compter_trous_horaires(pd.DataFrame({"date": dates})) == 1

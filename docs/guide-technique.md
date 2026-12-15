@@ -49,7 +49,7 @@ Tout ce qui peut changer est regroupé dans `src/config.py`. Aucune autre partie
 
 ## 3. Extraction
 
-Les trois modules de collecte partagent la même exception, `ErreurCollecte` (`collecte/erreurs.py`). Toutes les pannes prévues sont converties en cette seule erreur, journalisée avec le niveau `ERROR`.
+Les trois modules de collecte partagent la même exception, `ErreurCollecte` (`collecte/erreurs.py`). Toutes les pannes prévues passent par `journaliser_erreur(log, message)`, du même fichier : elle écrit le message au niveau `ERROR` dans le journal du module, puis retourne l'`ErreurCollecte` que le module lève.
 
 ### 3.1 Demande d'électricité — `collecte/api_demande.py`
 
@@ -186,14 +186,14 @@ Deux collectes dans la même minute portent le même nom : la seconde remplace l
 |---|---|---|
 | `extraire_mesures(donnees)` | JSON d'Hydro-Québec | Liste de `{"date", "demande_mw"}`, créneaux vides écartés |
 | `vers_dataframe(mesures)` | Liste de mesures | DataFrame trié, `date` en `datetime64`, `demande_mw` en `int64` |
-| `enrichir(df)` | DataFrame daté | Ajoute `heure`, `jour_semaine`, `type_jour` |
+| `ajouter_colonnes_calendrier(df)` | DataFrame daté | Ajoute `heure`, `jour_semaine`, `type_jour` |
 | `meteo_vers_dataframe(donnees)` | JSON d'Open-Meteo | DataFrame `date`, `temperature_c`, températures manquantes écartées |
 
 Points d'attention :
 
 - `.get("valeurs", {}).get("demandeTotal")` lit la valeur sans planter sur un créneau vide ou incomplet.
 - Les noms de jours viennent d'une liste en français, pas de la langue du système.
-- `enrichir()` travaille sur une copie : le DataFrame reçu n'est jamais modifié.
+- `ajouter_colonnes_calendrier()` travaille sur une copie : le DataFrame reçu n'est jamais modifié.
 
 ## 6. Contrôle de qualité
 
@@ -277,7 +277,7 @@ Les deux écritures sont **idempotentes** : relancer le pipeline met les heures 
 | `lire_sql(requete, parametres_requete, parametres)` | Exécute un `SELECT` paramétré (`%s`) et retourne un DataFrame |
 | `connecter_mongodb(uri, base)` | Retourne la base MongoDB, ou `None` si `MONGODB_URI` n'est pas défini |
 | `enregistrer_nosql(df, centrales, base)` | Un document par heure, remplacé s'il existe déjà |
-| `persister(df, centrales, …)` | Écrit dans les deux bases. Une base non configurée est sautée (`INFO`) ; une base en panne est journalisée en `ERROR` sans arrêter le pipeline ni empêcher l'autre |
+| `enregistrer_dans_les_bases(df, centrales, …)` | Écrit dans les deux bases. Une base non configurée est sautée (`INFO`) ; une base en panne est journalisée en `ERROR` sans arrêter le pipeline ni empêcher l'autre |
 
 ### Lancer les bases
 
@@ -373,7 +373,7 @@ Après la sauvegarde du CSV, `main()` redessine les trois graphiques de la docum
 | `tracer_profil_horaire(df, dossier)` | Une courbe par jour complet (24 heures), les quatre derniers au maximum |
 | `tracer_demande_temperature(df, dossier)` | Heures de 0 h à 4 h sans anomalie, avec la droite de tendance et sa pente en MW par degré |
 | `tracer_chronologie(df, dossier)` | Toute la série : la ligne est coupée à chaque trou et les heures signalées sont en rouge |
-| `enregistrer(fig, dossier, nom, nb_etapes, dessiner_etape)` | Sauvegarde le PNG, puis, si une fonction d'étape est fournie, le GIF animé avec `FuncAnimation` et `PillowWriter` |
+| `enregistrer_figure(fig, dossier, nom, nb_etapes, dessiner_etape)` | Sauvegarde le PNG, puis, si une fonction d'étape est fournie, le GIF animé avec `FuncAnimation` et `PillowWriter` |
 | `generer_graphiques(df, dossier, animer=True)` | Appelle les trois et retourne la liste des PNG créés ; `animer=False` saute les GIF (tests rapides) |
 
 Un graphique sans assez de données n'est pas tracé : un `WARNING` l'explique dans le journal, et l'ancienne image reste en place. Il faut au moins un jour complet pour le profil, et trois heures de nuit avec deux températures différentes pour la tendance.
@@ -443,7 +443,7 @@ Les créneaux vides d'Hydro-Québec sont un comportement normal de la source : i
         MongoDB       79 heures et 63 centrales enregistrées
 ```
 
-Les fonctions d'affichage sont dans `affichage.py` (`afficher_section()`, `afficher_detail()`), et `persister()` retourne l'état de chaque base (`ok`, `sautée` ou `erreur`) pour la section 5. Les commandes `consommer` et `aws`, et les tâches Airflow, gardent le journal complet dans la console.
+Les fonctions d'affichage sont dans `affichage.py` (`afficher_section()`, `afficher_detail()`), et `enregistrer_dans_les_bases()` retourne l'état de chaque base (`ok`, `sautée` ou `erreur`) pour la section 5. Les commandes `consommer` et `aws`, et les tâches Airflow, gardent le journal complet dans la console.
 
 ## 13. Tests
 
@@ -474,7 +474,7 @@ Les échantillons des tests unitaires reprennent des valeurs réelles, modifiée
 
 ### Couverture
 
-`pytest -q --cov` mesure les lignes de `src/` exécutées par les tests (configuration dans `.coveragerc`). Sur le poste, sans PostgreSQL ni Airflow, le total est de 86 %. Les écarts viennent surtout de `pipeline.py` (affichage de `main()`, couvert par l'exécution réelle plutôt que par des tests), de `persistance.py` (chemins qui demandent un vrai PostgreSQL) et des deux DAG, chargés seulement quand Airflow est installé. Les blocs `if __name__ == "__main__":` sont exclus de la mesure.
+`pytest -q --cov` mesure les lignes de `src/` exécutées par les tests (configuration dans `.coveragerc`). En CI, avec un vrai PostgreSQL, le total est de 88 % ; sur un poste sans PostgreSQL ni Airflow, de 86 %. Les écarts viennent surtout de `pipeline.py` (affichage de `main()`, couvert par l'exécution réelle plutôt que par des tests), de `persistance.py` (chemins qui demandent un vrai PostgreSQL) et des deux DAG, chargés seulement quand Airflow est installé. Les blocs `if __name__ == "__main__":` sont exclus de la mesure.
 
 ## 14. Docker et intégration continue
 
@@ -534,13 +534,13 @@ s3://<bucket de sortie>/output/resultats/profil_horaire.csv
 | Fonction | Rôle |
 |---|---|
 | `creer_bucket(s3, nom, region)` | Réutilise le bucket s'il existe déjà (créé dans la console, par exemple), sinon le crée |
-| `conseil(erreur)` | Traduit l'erreur AWS en piste concrète : session expirée, droit refusé, nom de bucket déjà pris |
+| `piste_pour_erreur_aws(erreur)` | Traduit l'erreur AWS en piste concrète : session expirée, droit refusé, nom de bucket déjà pris |
 | `deposer_csv(s3, chemin_csv, bucket)` | Dépose le dernier CSV consolidé dans le dossier `input/`, **sans le BOM** qu'Athena lirait dans le nom de la première colonne ; remplace le dépôt précédent, puisque le CSV contient déjà tout l'historique |
-| `preparer_robot(glue, …)` | Crée la base du catalogue et le crawler, avec le rôle `LabRole` du Learner Lab |
-| `lancer_robot(glue, …)` | Lance le crawler et attend qu'il soit prêt (10 minutes au plus) ; signale un crawler en échec |
+| `preparer_crawler(glue, …)` | Crée la base du catalogue et le crawler, avec le rôle `LabRole` du Learner Lab |
+| `lancer_crawler(glue, …)` | Lance le crawler et attend qu'il soit prêt (10 minutes au plus) ; signale un crawler en échec |
 | `interroger_athena(athena, requete, …)` | Exécute la requête, attend son résultat et le retourne dans un DataFrame |
 | `publier_resultat(s3, identifiant, …)` | Copie le CSV écrit par Athena sous un nom stable : `output/resultats/profil_horaire.csv` |
-| `executer(…)` et `main()` | Les trois étapes, et un code de sortie 0 ou 1 |
+| `executer_etl_aws(…)` et `main()` | Les trois étapes, et un code de sortie 0 ou 1 |
 
 #### Les dossiers `input/` et `output/`
 
@@ -642,7 +642,7 @@ Ce module ne dépend pas d'Airflow : ce sont des fonctions Python ordinaires, te
 | `lire_dernier_brut(prefixe)` | Relit le fichier brut le plus récent d'une source ; lève `ErreurEtape` s'il n'y en a aucun |
 | `lire_centrales()` | Désérialise les centrales du dernier brut en objets `Centrale` |
 | `lire_consolide(chemin_csv)` | Relit le CSV consolidé, avec la colonne `date` au bon type |
-| `identifiants_aws()` | True si boto3 trouve des identifiants ; une source d'identifiants en panne compte comme aucune |
+| `identifiants_aws_disponibles()` | True si boto3 trouve des identifiants ; une source d'identifiants en panne compte comme aucune |
 | `extraire()`, `transformer()`, `charger(chemin_csv)`, `dessiner(chemin_csv)`, `publier_aws(chemin_csv)`, `diffuser()`, `consommer()` | Une fonction par tâche |
 
 Deux conventions relient les étapes à Airflow :
@@ -658,7 +658,7 @@ Pour la même raison, `pipeline.py` a été découpé en deux fonctions, `extrai
 
 ### Les bases de données
 
-Airflow ne remplace pas le code de persistance : la tâche `charger` appelle `persister()` de `persistance.py`, qui écrit dans PostgreSQL avec **psycopg** et dans MongoDB avec **pymongo**, exactement comme le pipeline en ligne de commande. La tâche `consommer` utilise aussi pymongo, par `flux/consommateur.py`.
+Airflow ne remplace pas le code de persistance : la tâche `charger` appelle `enregistrer_dans_les_bases()` de `persistance.py`, qui écrit dans PostgreSQL avec **psycopg** et dans MongoDB avec **pymongo**, exactement comme le pipeline en ligne de commande. La tâche `consommer` utilise aussi pymongo, par `flux/consommateur.py`.
 
 Airflow a besoin de sa propre base pour se souvenir des exécutions et de l'état des tâches. Elle tourne dans un conteneur PostgreSQL séparé, `airflow-postgres` : la base du projet ne contient que des données d'Hydro-Québec, et on peut effacer l'historique d'Airflow sans toucher aux données.
 

@@ -11,10 +11,10 @@ from src.etl_aws import (
     ErreurAWS,
     creer_bucket,
     deposer_csv,
-    executer,
+    executer_etl_aws,
     interroger_athena,
-    lancer_robot,
-    preparer_robot,
+    lancer_crawler,
+    preparer_crawler,
 )
 
 
@@ -145,21 +145,21 @@ def erreur_aws(code, message="test"):
     ("AccessDenied", "créer les buckets dans la console S3"),
     ("BucketAlreadyExists", "changer S3_ENTREE"),
 ])
-def test_conseil_donne_une_piste_selon_l_erreur(code, piste):
-    assert piste in etl_aws.conseil(erreur_aws(code))
+def test_piste_pour_erreur_aws_donne_une_piste_selon_l_erreur(code, piste):
+    assert piste in etl_aws.piste_pour_erreur_aws(erreur_aws(code))
 
 
-def test_conseil_reconnait_un_role_glue_refuse():
+def test_piste_pour_erreur_aws_reconnait_un_role_glue_refuse():
     erreur = erreur_aws("AccessDeniedException", "is not authorized to perform: iam:PassRole on resource: role/LabRole")
 
-    assert "GLUE_ROLE" in etl_aws.conseil(erreur)
+    assert "GLUE_ROLE" in etl_aws.piste_pour_erreur_aws(erreur)
 
 
 # --- Glue ---
 
 def test_preparer_robot_cree_la_base_et_le_crawler(glue):
-    preparer_robot(glue, ENTREE, "observatoire_test", "robot-test", "LabRole")
-    preparer_robot(glue, ENTREE, "observatoire_test", "robot-test", "LabRole")
+    preparer_crawler(glue, ENTREE, "observatoire_test", "robot-test", "LabRole")
+    preparer_crawler(glue, ENTREE, "observatoire_test", "robot-test", "LabRole")
 
     robot = glue.get_crawler(Name="robot-test")["Crawler"]
     assert robot["DatabaseName"] == "observatoire_test"
@@ -169,19 +169,19 @@ def test_preparer_robot_cree_la_base_et_le_crawler(glue):
 def test_lancer_robot_attend_qu_il_soit_pret():
     faux = FauxGlue(["RUNNING", "RUNNING", "STOPPING", "READY"])
 
-    lancer_robot(faux, "robot-test", attendre=sans_attente)
+    lancer_crawler(faux, "robot-test", attendre=sans_attente)
 
     assert faux.lancements == 1
 
 
 def test_lancer_robot_signale_un_echec():
     with pytest.raises(ErreurAWS, match="accès refusé"):
-        lancer_robot(FauxGlue(["READY"], dernier_statut="FAILED"), "robot-test", attendre=sans_attente)
+        lancer_crawler(FauxGlue(["READY"], dernier_statut="FAILED"), "robot-test", attendre=sans_attente)
 
 
 def test_lancer_robot_abandonne_apres_le_delai():
     with pytest.raises(ErreurAWS, match="n'a pas fini"):
-        lancer_robot(FauxGlue(["RUNNING"]), "robot-test", attendre=sans_attente, delai_max=30)
+        lancer_crawler(FauxGlue(["RUNNING"]), "robot-test", attendre=sans_attente, delai_max=30)
 
 
 # --- Athena ---
@@ -207,8 +207,8 @@ def test_interroger_athena_signale_une_requete_en_echec():
 
 # --- de bout en bout ---
 
-def test_executer_enchaine_les_trois_etapes(s3, csv_consolide, monkeypatch):
-    monkeypatch.setattr(etl_aws, "preparer_robot", lambda glue: None)
+def test_executer_etl_aws_enchaine_les_trois_etapes(s3, csv_consolide, monkeypatch):
+    monkeypatch.setattr(etl_aws, "preparer_crawler", lambda glue: None)
     athena = FauxAthena(["SUCCEEDED"], [["heure", "demande_moyenne"], ["8", "26740.0"]])
 
     # Athena écrit son résultat dans le bucket de sortie : on l'imite pour que la copie fonctionne
@@ -218,7 +218,7 @@ def test_executer_enchaine_les_trois_etapes(s3, csv_consolide, monkeypatch):
 
     monkeypatch.setattr(etl_aws, "interroger_athena", interroger)
 
-    resultat = executer(csv_consolide, s3, FauxGlue(["READY"]), athena, attendre=sans_attente)
+    resultat = executer_etl_aws(csv_consolide, s3, FauxGlue(["READY"]), athena, attendre=sans_attente)
 
     assert resultat["demande_moyenne"].tolist() == ["26740.0"]
     assert s3.list_objects_v2(Bucket=ENTREE)["Contents"][0]["Key"] == CLE_DONNEES
@@ -238,7 +238,7 @@ def test_main_sans_identifiants_aws_retourne_1(csv_consolide, monkeypatch, caplo
         raise NoCredentialsError()
 
     monkeypatch.setattr(etl_aws, "DOSSIER_PROCESSED", csv_consolide.parent)
-    monkeypatch.setattr(etl_aws, "executer", sans_identifiants)
+    monkeypatch.setattr(etl_aws, "executer_etl_aws", sans_identifiants)
 
     assert etl_aws.main() == 1
     assert "vérifier la session Learner Lab" in caplog.text

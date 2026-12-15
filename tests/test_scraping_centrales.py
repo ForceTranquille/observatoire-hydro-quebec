@@ -4,9 +4,9 @@ import pytest
 from bs4 import BeautifulSoup
 
 from src.collecte import scraping_centrales
+from src.collecte.erreurs import ErreurCollecte
 from src.modele import Centrale
 from src.collecte.scraping_centrales import (
-    ErreurCollecte,
     extraire_centrales,
     nettoyer_nombre,
     telecharger_page,

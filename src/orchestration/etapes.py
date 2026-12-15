@@ -22,7 +22,7 @@ from src.flux import consommateur
 from src.flux.producteur import diffuser_demande
 from src.graphiques import generer_graphiques
 from src.modele import Centrale
-from src.persistance import persister
+from src.persistance import enregistrer_dans_les_bases
 from src.stockage import dernier_fichier, lire_json
 from src.transformation import extraire_mesures, vers_dataframe
 
@@ -46,7 +46,7 @@ def lire_dernier_brut(prefixe, dossier=DOSSIER_RAW):
 
 def lire_centrales(dossier=DOSSIER_RAW):
     """Désérialise les centrales du dernier fichier brut en objets Centrale."""
-    return [Centrale.depuis_dict(d) for d in lire_dernier_brut("centrales", dossier)]
+    return [Centrale.depuis_dict(donnees) for donnees in lire_dernier_brut("centrales", dossier)]
 
 
 def lire_consolide(chemin_csv):
@@ -100,7 +100,7 @@ def charger(chemin_csv):
     Comme dans le pipeline, une base en panne est journalisée en ERROR sans faire échouer la tâche :
     le CSV, déjà écrit, reste le livrable de référence.
     """
-    persister(lire_consolide(chemin_csv), lire_centrales())
+    enregistrer_dans_les_bases(lire_consolide(chemin_csv), lire_centrales())
 
 
 def dessiner(chemin_csv):
@@ -108,7 +108,7 @@ def dessiner(chemin_csv):
     return [str(chemin) for chemin in generer_graphiques(lire_consolide(chemin_csv))]
 
 
-def identifiants_aws():
+def identifiants_aws_disponibles():
     """True si boto3 trouve des identifiants AWS ; une source d'identifiants en panne compte comme aucune."""
     try:
         return boto3.Session().get_credentials() is not None
@@ -118,17 +118,17 @@ def identifiants_aws():
 
 def publier_aws(chemin_csv):
     """ETL sur AWS (S3, Glue, Athena) ; False sans identifiants, c'est-à-dire sans session Learner Lab."""
-    if not identifiants_aws():
+    if not identifiants_aws_disponibles():
         log.info("AWS : aucun identifiant trouvé, ETL sur AWS sauté")
         return False
 
     try:
-        etl_aws.executer(
+        etl_aws.executer_etl_aws(
             Path(chemin_csv),
             boto3.client("s3", region_name=AWS_REGION),
             boto3.client("glue", region_name=AWS_REGION),
             boto3.client("athena", region_name=AWS_REGION),
         )
     except (ClientError, BotoCoreError, etl_aws.ErreurAWS) as erreur:
-        raise ErreurEtape(f"AWS : {erreur} ; piste : {etl_aws.conseil(erreur)}") from erreur
+        raise ErreurEtape(f"AWS : {erreur} ; piste : {etl_aws.piste_pour_erreur_aws(erreur)}") from erreur
     return True

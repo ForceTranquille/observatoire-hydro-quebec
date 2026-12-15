@@ -30,7 +30,7 @@ from src.config import (
     AWS_REGION,
     DOSSIER_PROCESSED,
     GLUE_BASE,
-    GLUE_ROBOT,
+    GLUE_CRAWLER,
     GLUE_ROLE,
     S3_ENTREE,
     S3_SORTIE,
@@ -57,7 +57,7 @@ REQUETE_PROFIL = """
 """
 
 INTERVALLE_SECONDES = 10
-DELAI_ROBOT_SECONDES = 600
+DELAI_CRAWLER_SECONDES = 600
 DELAI_REQUETE_SECONDES = 180
 
 
@@ -84,7 +84,7 @@ def creer_bucket(s3, nom, region=AWS_REGION):
     log.info("S3 : bucket %s créé", nom)
 
 
-def conseil(erreur):
+def piste_pour_erreur_aws(erreur):
     """Traduit les erreurs AWS les plus fréquentes du Learner Lab en une piste concrète."""
     code = erreur.response["Error"]["Code"] if isinstance(erreur, ClientError) else ""
     message = erreur.response["Error"].get("Message", "") if isinstance(erreur, ClientError) else ""
@@ -114,7 +114,7 @@ def deposer_csv(s3, chemin_csv, bucket=S3_ENTREE):
 
 # --- 2. Catalogue Glue ---
 
-def preparer_robot(glue, bucket=S3_ENTREE, base=GLUE_BASE, nom=GLUE_ROBOT, role=GLUE_ROLE):
+def preparer_crawler(glue, bucket=S3_ENTREE, base=GLUE_BASE, nom=GLUE_CRAWLER, role=GLUE_ROLE):
     """Crée la base du catalogue et le crawler, s'ils n'existent pas déjà."""
     try:
         glue.create_database(DatabaseInput={"Name": base})
@@ -134,7 +134,7 @@ def preparer_robot(glue, bucket=S3_ENTREE, base=GLUE_BASE, nom=GLUE_ROBOT, role=
         pass
 
 
-def lancer_robot(glue, nom=GLUE_ROBOT, attendre=time.sleep, delai_max=DELAI_ROBOT_SECONDES):
+def lancer_crawler(glue, nom=GLUE_CRAWLER, attendre=time.sleep, delai_max=DELAI_CRAWLER_SECONDES):
     """Lance le crawler et attend qu'il ait fini de lire S3 et de mettre la table à jour."""
     glue.start_crawler(Name=nom)
     log.info("Glue : crawler %s lancé, attente de la fin (une à deux minutes)", nom)
@@ -196,14 +196,14 @@ def publier_resultat(s3, identifiant, bucket_sortie=S3_SORTIE):
 
 # --- Les trois étapes ---
 
-def executer(chemin_csv, s3, glue, athena, attendre=time.sleep):
+def executer_etl_aws(chemin_csv, s3, glue, athena, attendre=time.sleep):
     """Enchaîne S3 en entrée, Glue, Athena et S3 en sortie ; retourne le résultat de la requête."""
     for bucket in (S3_ENTREE, S3_SORTIE):
         creer_bucket(s3, bucket)
 
     deposer_csv(s3, chemin_csv)
-    preparer_robot(glue)
-    lancer_robot(glue, attendre=attendre)
+    preparer_crawler(glue)
+    lancer_crawler(glue, attendre=attendre)
 
     identifiant, resultat = interroger_athena(athena, REQUETE_PROFIL, attendre=attendre)
     publier_resultat(s3, identifiant)
@@ -218,7 +218,7 @@ def main():
         return 1
 
     try:
-        resultat = executer(
+        resultat = executer_etl_aws(
             chemin_csv,
             boto3.client("s3", region_name=AWS_REGION),
             boto3.client("glue", region_name=AWS_REGION),
@@ -226,7 +226,7 @@ def main():
         )
     except (ClientError, BotoCoreError, ErreurAWS) as erreur:
         log.error("AWS : ETL interrompu (%s)", erreur)
-        log.error("AWS : piste : %s", conseil(erreur))
+        log.error("AWS : piste : %s", piste_pour_erreur_aws(erreur))
         return 1
 
     print(resultat.to_string(index=False))

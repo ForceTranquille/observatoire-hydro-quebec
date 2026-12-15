@@ -1,31 +1,31 @@
 import pandas as pd
 
-from src.affichage import afficher_resume, barre, mw
-from src.transformation import enrichir
+from src.affichage import afficher_resume, formater_mw, longueur_barre
+from src.transformation import ajouter_colonnes_calendrier
 
 
 def creer_df():
     dates = pd.to_datetime([
         "2026-12-10 03:00", "2026-12-10 07:00", "2026-12-10 13:00", "2026-12-10 18:00",
     ])
-    return enrichir(pd.DataFrame({"date": dates, "demande_mw": [23000, 28000, 24000, 27000]}))
+    return ajouter_colonnes_calendrier(pd.DataFrame({"date": dates, "demande_mw": [23000, 28000, 24000, 27000]}))
 
 
 def test_mw_separe_les_milliers_par_une_espace():
-    assert mw(28247) == "28 247 MW"
+    assert formater_mw(28247) == "28 247 MW"
 
 
 def test_mw_arrondit_au_lieu_de_tronquer():
-    assert mw(28247.9) == "28 248 MW"
+    assert formater_mw(28247.9) == "28 248 MW"
 
 
-def test_barre_la_plus_courte_et_la_plus_longue():
-    assert len(barre(100, 100, 200)) == 1
-    assert len(barre(200, 100, 200)) == 40
+def test_longueur_barre_la_plus_courte_et_la_plus_longue():
+    assert len(longueur_barre(100, 100, 200)) == 1
+    assert len(longueur_barre(200, 100, 200)) == 40
 
 
-def test_barre_quand_toutes_les_valeurs_sont_egales():
-    assert len(barre(100, 100, 100)) == 40
+def test_longueur_barre_quand_toutes_les_valeurs_sont_egales():
+    assert len(longueur_barre(100, 100, 100)) == 40
 
 
 def test_detecte_les_pointes_du_matin_et_du_soir(capsys):

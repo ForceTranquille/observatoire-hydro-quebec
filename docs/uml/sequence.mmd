@@ -35,7 +35,7 @@ sequenceDiagram
     P->>F: ajouter_taux_utilisation(capacité)
     F-->>P: tableau horaire consolidé
     P->>S: sauvegarder_csv()
-    P->>B: persister(tableau, centrales)
+    P->>B: enregistrer_dans_les_bases(tableau, centrales)
     Note over B: PostgreSQL et MongoDB dans Docker · une base absente est sautée
     P->>G: generer_graphiques(tableau)
     alt Graphiques réussis

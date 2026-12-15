@@ -2,7 +2,7 @@ import logging
 
 import pandas as pd
 
-from src.transformation import enrichir, extraire_mesures, meteo_vers_dataframe, vers_dataframe
+from src.transformation import ajouter_colonnes_calendrier, extraire_mesures, meteo_vers_dataframe, vers_dataframe
 
 DONNEES = {
     "nbDateAvecData": 2,
@@ -61,7 +61,7 @@ def test_liste_vide_donne_un_dataframe_vide():
     assert list(df.columns) == ["date", "demande_mw"]
 
 
-# --- enrichir ---
+# --- ajouter_colonnes_calendrier ---
 
 def test_ajoute_heure_jour_et_type_de_jour():
     df = pd.DataFrame({
@@ -69,7 +69,7 @@ def test_ajoute_heure_jour_et_type_de_jour():
         "demande_mw": [28300, 27638],
     })
 
-    resultat = enrichir(df)
+    resultat = ajouter_colonnes_calendrier(df)
 
     assert list(resultat["heure"]) == [7, 18]
     assert list(resultat["jour_semaine"]) == ["jeudi", "samedi"]
@@ -79,7 +79,7 @@ def test_ajoute_heure_jour_et_type_de_jour():
 def test_ne_modifie_pas_le_dataframe_original():
     df = vers_dataframe(extraire_mesures(DONNEES))
 
-    enrichir(df)
+    ajouter_colonnes_calendrier(df)
 
     assert list(df.columns) == ["date", "demande_mw"]
 

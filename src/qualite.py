@@ -73,7 +73,7 @@ if __name__ == "__main__":
 
     # On combine TOUS les fichiers bruts pour bâtir un historique
     fichiers = sorted(DOSSIER_RAW.glob("demande_*.json"))
-    morceaux = [vers_dataframe(extraire_mesures(lire_json(f))) for f in fichiers]
+    morceaux = [vers_dataframe(extraire_mesures(lire_json(fichier))) for fichier in fichiers]
     historique = controler_qualite(pd.concat(morceaux))
 
     print()

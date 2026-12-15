@@ -3,16 +3,9 @@ import logging
 import requests
 
 from src.config import URL_DEMANDE, TIMEOUT_SECONDES
-from src.collecte.erreurs import ErreurCollecte
+from src.collecte.erreurs import journaliser_erreur
 
 log = logging.getLogger(__name__)
-
-
-
-def _erreur(message):
-    """Écrit l'erreur dans le journal et retourne l'exception correspondante."""
-    log.error(message)
-    return ErreurCollecte(message)
 
 
 def telecharger_demande(url=URL_DEMANDE, timeout=TIMEOUT_SECONDES):
@@ -23,23 +16,23 @@ def telecharger_demande(url=URL_DEMANDE, timeout=TIMEOUT_SECONDES):
     try:
         reponse = requests.get(url, timeout=timeout)
     except requests.exceptions.Timeout as erreur:
-        raise _erreur(f"Délai dépassé ({timeout} s) pour {url}") from erreur
+        raise journaliser_erreur(log, f"Délai dépassé ({timeout} s) pour {url}") from erreur
     except requests.exceptions.RequestException as erreur:
-        raise _erreur(f"Impossible de joindre {url} : {erreur}") from erreur
+        raise journaliser_erreur(log, f"Impossible de joindre {url} : {erreur}") from erreur
 
     # 2. Vérifier le code de statut HTTP
     if reponse.status_code != 200:
-        raise _erreur(f"Réponse HTTP {reponse.status_code} pour {url}")
+        raise journaliser_erreur(log, f"Réponse HTTP {reponse.status_code} pour {url}")
 
     # 3. Décoder le JSON
     try:
         donnees = reponse.json()
     except ValueError as erreur:
-        raise _erreur("Le contenu reçu n'est pas du JSON valide") from erreur
+        raise journaliser_erreur(log, "Le contenu reçu n'est pas du JSON valide") from erreur
 
     # 4. Vérifier que la structure attendue est là
     if "details" not in donnees:
-        raise _erreur("La clé 'details' est absente du JSON reçu")
+        raise journaliser_erreur(log, "La clé 'details' est absente du JSON reçu")
 
     log.info("Réponse reçue : %d créneaux", len(donnees["details"]))
     return donnees

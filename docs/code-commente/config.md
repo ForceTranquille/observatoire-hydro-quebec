@@ -61,7 +61,7 @@ AWS_REGION = os.environ.get("AWS_REGION", "us-east-1")
 S3_ENTREE = os.environ.get("S3_ENTREE", "observatoire-hydro-quebec-input")
 S3_SORTIE = os.environ.get("S3_SORTIE", "observatoire-hydro-quebec-output")
 GLUE_BASE = "observatoire_hydro_quebec"
-GLUE_ROBOT = "observatoire-hydro-quebec-crawler"
+GLUE_CRAWLER = "observatoire-hydro-quebec-crawler"
 GLUE_ROLE = os.environ.get("GLUE_ROLE", "LabRole")  # rôle IAM fourni par le Learner Lab
 
 # Source 3 : météo horaire de Montréal (Open-Meteo, licence CC BY 4.0)

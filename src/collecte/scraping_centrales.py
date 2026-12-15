@@ -6,7 +6,7 @@ import time
 import requests
 from bs4 import BeautifulSoup
 
-from src.collecte.erreurs import ErreurCollecte
+from src.collecte.erreurs import journaliser_erreur
 from src.collecte.robots import peut_collecter
 from src.config import TIMEOUT_SECONDES, URL_CENTRALES, USER_AGENT
 from src.modele import Centrale
@@ -30,12 +30,6 @@ COLONNES_UTILES = {
 }
 
 
-def _erreur(message):
-    """Écrit l'erreur dans le journal et retourne l'exception correspondante."""
-    log.error(message)
-    return ErreurCollecte(message)
-
-
 def pause_aleatoire(pauses=PAUSES_SECONDES):
     """Attend 13, 15 ou 18 secondes, au hasard, et retourne la durée choisie."""
     duree = random.choice(pauses)
@@ -47,7 +41,7 @@ def pause_aleatoire(pauses=PAUSES_SECONDES):
 def telecharger_page(url=URL_CENTRALES, agent=USER_AGENT, timeout=TIMEOUT_SECONDES):
     """Vérifie le robots.txt, puis télécharge le HTML de la page."""
     if not peut_collecter(url, agent):
-        raise _erreur(f"Collecte interdite par le robots.txt pour {url}")
+        raise journaliser_erreur(log, f"Collecte interdite par le robots.txt pour {url}")
 
     # Deux requêtes de suite vers Wikipédia (robots.txt, puis la page) : on espace la seconde
     pause_aleatoire()
@@ -56,10 +50,10 @@ def telecharger_page(url=URL_CENTRALES, agent=USER_AGENT, timeout=TIMEOUT_SECOND
     try:
         reponse = requests.get(url, headers={"User-Agent": agent}, timeout=timeout)
     except requests.exceptions.RequestException as erreur:
-        raise _erreur(f"Impossible de joindre {url} : {erreur}") from erreur
+        raise journaliser_erreur(log, f"Impossible de joindre {url} : {erreur}") from erreur
 
     if reponse.status_code != 200:
-        raise _erreur(f"Réponse HTTP {reponse.status_code} pour {url}")
+        raise journaliser_erreur(log, f"Réponse HTTP {reponse.status_code} pour {url}")
 
     return reponse.text
 
@@ -83,7 +77,7 @@ def trouver_tableau_centrales(soupe):
         if any(COLONNE_NOM in titre for titre in titres) and COLONNE_PUISSANCE in titres:
             return tableau
 
-    raise _erreur("Aucun tableau de centrales avec une colonne 'Puissance (MW)' dans la page")
+    raise journaliser_erreur(log, "Aucun tableau de centrales avec une colonne 'Puissance (MW)' dans la page")
 
 
 def extraire_centrales(html):
@@ -124,15 +118,15 @@ def extraire_centrales(html):
 
 
 if __name__ == "__main__":
-    from src.affichage import mw
+    from src.affichage import formater_mw
     from src.journal import configurer_journal
     from src.modele import capacite_totale
 
     configurer_journal()
     centrales = extraire_centrales(telecharger_page())
 
-    print(f"{len(centrales)} centrales, puissance totale : {mw(capacite_totale(centrales))}")
+    print(f"{len(centrales)} centrales, puissance totale : {formater_mw(capacite_totale(centrales))}")
 
     print("Les 5 plus puissantes :")
-    for c in sorted(centrales, key=lambda c: c.puissance_mw, reverse=True)[:5]:
-        print(f"  {c.nom:<30} {mw(c.puissance_mw):>10}")
+    for centrale in sorted(centrales, key=lambda centrale: centrale.puissance_mw, reverse=True)[:5]:
+        print(f"  {centrale.nom:<30} {formater_mw(centrale.puissance_mw):>10}")

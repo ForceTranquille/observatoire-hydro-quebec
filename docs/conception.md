@@ -197,7 +197,7 @@ classDiagram
         «module»
         +extraire_mesures(donnees) list
         +vers_dataframe(mesures) DataFrame
-        +enrichir(df) DataFrame
+        +ajouter_colonnes_calendrier(df) DataFrame
         +meteo_vers_dataframe(donnees) DataFrame
     }
     class qualite {
@@ -248,16 +248,17 @@ classDiagram
         +lire_sql(requete, parametres_requete, parametres) DataFrame
         +connecter_mongodb(uri, base) Database
         +enregistrer_nosql(df, centrales, base) int
-        +persister(df, centrales, parametres_sql, base_nosql)
+        +enregistrer_dans_les_bases(df, centrales, parametres_sql, base_nosql)
     }
     class etl_aws {
         «module»
         +creer_bucket(s3, nom, region)
         +deposer_csv(s3, chemin_csv, bucket) str
-        +preparer_robot(glue, bucket, base, nom, role)
-        +lancer_robot(glue, nom, attendre, delai_max)
+        +preparer_crawler(glue, bucket, base, nom, role)
+        +lancer_crawler(glue, nom, attendre, delai_max)
         +interroger_athena(athena, requete, base, bucket_sortie) DataFrame
         +publier_resultat(s3, identifiant, bucket_sortie) str
+        +executer_etl_aws(chemin_csv, s3, glue, athena) DataFrame
         +main() int
     }
     class ErreurAWS
@@ -392,7 +393,7 @@ sequenceDiagram
     P->>F: ajouter_taux_utilisation(capacité)
     F-->>P: tableau horaire consolidé
     P->>S: sauvegarder_csv()
-    P->>B: persister(tableau, centrales)
+    P->>B: enregistrer_dans_les_bases(tableau, centrales)
     Note over B: PostgreSQL et MongoDB dans Docker · une base absente est sautée
     P->>G: generer_graphiques(tableau)
     alt Graphiques réussis

@@ -166,7 +166,7 @@ def enregistrer_nosql(df, centrales, base):
 
 # --- Les deux bases ---
 
-def persister(df, centrales, parametres_sql=POSTGRES, base_nosql=None):
+def enregistrer_dans_les_bases(df, centrales, parametres_sql=POSTGRES, base_nosql=None):
     """Enregistre dans PostgreSQL et dans MongoDB, et retourne l'état de chaque base.
 
     Une base non configurée est sautée ; une base en panne est journalisée en ERROR

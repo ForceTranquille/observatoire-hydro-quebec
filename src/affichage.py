@@ -2,7 +2,7 @@ LARGEUR_BARRE = 40
 LARGEUR_CADRE = 62
 
 
-def mw(valeur):
+def formater_mw(valeur):
     """Formate un nombre de mégawatts avec une espace comme séparateur de milliers."""
     return f"{round(valeur):,} MW".replace(",", " ")
 
@@ -12,7 +12,7 @@ def titre(texte):
     print(f"── {texte} ".ljust(LARGEUR_CADRE, "─"))
 
 
-def barre(valeur, minimum, maximum):
+def longueur_barre(valeur, minimum, maximum):
     """Longueur de barre proportionnelle à la position de la valeur entre le min et le max."""
     if maximum == minimum:
         return "█" * LARGEUR_BARRE
@@ -66,10 +66,10 @@ def afficher_resume(df, nom_fichier=None, attendu=None, entete=True):
     plus_basse = df.loc[df["demande_mw"].idxmin()]
 
     titre("Statistiques")
-    print(f"  Demande moyenne : {mw(df['demande_mw'].mean())}")
-    print(f"  Plus haute      : {mw(plus_haute['demande_mw'])}  le {plus_haute['date']:%d/%m à %H:%M}")
-    print(f"  Plus basse      : {mw(plus_basse['demande_mw'])}  le {plus_basse['date']:%d/%m à %H:%M}")
-    print(f"  Écart           : {mw(plus_haute['demande_mw'] - plus_basse['demande_mw'])}")
+    print(f"  Demande moyenne : {formater_mw(df['demande_mw'].mean())}")
+    print(f"  Plus haute      : {formater_mw(plus_haute['demande_mw'])}  le {plus_haute['date']:%d/%m à %H:%M}")
+    print(f"  Plus basse      : {formater_mw(plus_basse['demande_mw'])}  le {plus_basse['date']:%d/%m à %H:%M}")
+    print(f"  Écart           : {formater_mw(plus_haute['demande_mw'] - plus_basse['demande_mw'])}")
 
     # --- Profil horaire ---
     moyennes = df.groupby("heure")["demande_mw"].mean().round().astype(int)
@@ -86,13 +86,13 @@ def afficher_resume(df, nom_fichier=None, attendu=None, entete=True):
     titre("Demande moyenne par heure")
     for heure, valeur in moyennes.items():
         repere = "  ◄ pointe" if heure in pointes else ""
-        print(f"  {heure:>2} h  {mw(valeur):>10}  {barre(valeur, minimum, maximum)}{repere}")
+        print(f"  {heure:>2} h  {formater_mw(valeur):>10}  {longueur_barre(valeur, minimum, maximum)}{repere}")
 
     print()
-    print(f"  Barres relatives : de {mw(minimum)} (la plus courte) à {mw(maximum)} (la plus longue).")
+    print(f"  Barres relatives : de {formater_mw(minimum)} (la plus courte) à {formater_mw(maximum)} (la plus longue).")
 
     if not matin.empty:
-        print(f"  Pointe du matin : {matin.idxmax()} h ({mw(matin.max())})")
+        print(f"  Pointe du matin : {matin.idxmax()} h ({formater_mw(matin.max())})")
     if not soir.empty:
-        print(f"  Pointe du soir  : {soir.idxmax()} h ({mw(soir.max())})")
+        print(f"  Pointe du soir  : {soir.idxmax()} h ({formater_mw(soir.max())})")
     print("═" * LARGEUR_CADRE)

@@ -4,7 +4,8 @@ import pytest
 import requests
 
 from src.collecte import api_demande
-from src.collecte.api_demande import ErreurCollecte, telecharger_demande
+from src.collecte.erreurs import ErreurCollecte
+from src.collecte.api_demande import telecharger_demande
 
 
 # Un petit échantillon qui imite la vraie structure d'Hydro-Québec

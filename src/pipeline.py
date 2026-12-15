@@ -15,10 +15,10 @@ from src.fusion import ajouter_taux_utilisation, demande_par_heure, fusionner
 from src.graphiques import generer_graphiques
 from src.journal import configurer_journal
 from src.modele import Centrale, capacite_totale
-from src.persistance import persister
+from src.persistance import enregistrer_dans_les_bases
 from src.qualite import controler_qualite
 from src.stockage import dernier_fichier, lire_json, sauvegarder_csv, sauvegarder_json
-from src.transformation import enrichir, extraire_mesures, meteo_vers_dataframe, vers_dataframe
+from src.transformation import ajouter_colonnes_calendrier, extraire_mesures, meteo_vers_dataframe, vers_dataframe
 
 
 log = logging.getLogger(__name__)
@@ -46,7 +46,7 @@ def telecharger_centrales():
 def charger_historique_demande(dossier=DOSSIER_RAW):
     """Combine tous les fichiers bruts de demande en un seul DataFrame."""
     fichiers = sorted(dossier.glob("demande_*.json"))
-    return pd.concat(vers_dataframe(extraire_mesures(lire_json(f))) for f in fichiers)
+    return pd.concat(vers_dataframe(extraire_mesures(lire_json(fichier))) for fichier in fichiers)
 
 
 def extraire():
@@ -54,7 +54,7 @@ def extraire():
     demande_brute = collecter("Demande", telecharger_demande, "demande")
     meteo_brute = collecter("Météo", telecharger_meteo, "meteo")
     brutes = collecter("Centrales", telecharger_centrales, "centrales")
-    return demande_brute, meteo_brute, [Centrale.depuis_dict(d) for d in brutes]
+    return demande_brute, meteo_brute, [Centrale.depuis_dict(brute) for brute in brutes]
 
 
 def transformer(meteo_brute, centrales):
@@ -63,21 +63,22 @@ def transformer(meteo_brute, centrales):
     meteo = meteo_vers_dataframe(meteo_brute)
     capacite = capacite_totale(centrales)
 
-    final = enrichir(ajouter_taux_utilisation(fusionner(demande_par_heure(demande), meteo), capacite))
+    horaire = ajouter_taux_utilisation(fusionner(demande_par_heure(demande), meteo), capacite)
+    final = ajouter_colonnes_calendrier(horaire)
     return final, sauvegarder_csv(final, DOSSIER_PROCESSED, "observatoire")
 
 
 ETAPES = 6  # collecte, flux, qualité et consolidation, fichier, bases, graphiques
 
 
-def trous_horaires(final):
+def compter_trous_horaires(final):
     """Compte les interruptions de plus d'une heure dans le tableau horaire."""
     return int((final["date"].sort_values().diff() > pd.Timedelta(hours=1)).sum())
 
 
-def pluriel(nombre, singulier, pluriel_):
+def accorder(nombre, singulier, pluriel):
     """Accorde un nom selon le nombre : 0 ou 1 au singulier, à partir de 2 au pluriel."""
-    return singulier if nombre < 2 else pluriel_
+    return singulier if nombre < 2 else pluriel
 
 
 def nom_dernier_brut(prefixe, dossier=DOSSIER_RAW):
@@ -110,19 +111,20 @@ def executer():
     afficher_section(3, ETAPES, "Qualité et consolidation")
     final, chemin = transformer(meteo_brute, centrales)
     nb_bruts = len(list(DOSSIER_RAW.glob("demande_*.json")))
-    afficher_detail("Historique", f"{nb_bruts} {pluriel(nb_bruts, 'fichier brut', 'fichiers bruts')} de demande combinés")
+    mot = accorder(nb_bruts, "fichier brut", "fichiers bruts")
+    afficher_detail("Historique", f"{nb_bruts} {mot} de demande combinés")
     debut, fin = final["date"].min(), final["date"].max()
     afficher_detail("Tableau", f"{len(final)} heures, du {debut:%d/%m %H:%M} au {fin:%d/%m %H:%M}")
-    signalees, trous = int(final["anomalie"].sum()), trous_horaires(final)
-    afficher_detail("Contrôle", f"{signalees} {pluriel(signalees, 'heure signalée', 'heures signalées')} · "
-                                f"{trous} {pluriel(trous, 'trou', 'trous')} de collecte")
+    signalees, trous = int(final["anomalie"].sum()), compter_trous_horaires(final)
+    afficher_detail("Contrôle", f"{signalees} {accorder(signalees, 'heure signalée', 'heures signalées')} · "
+                                f"{trous} {accorder(trous, 'trou', 'trous')} de collecte")
 
     afficher_section(4, ETAPES, "Fichier consolidé")
     afficher_detail("CSV", f"data/processed/{chemin.name} ({len(final)} lignes)")
 
     # 4. Persistance dans une base SQL (PostgreSQL) et une base NoSQL (MongoDB)
     afficher_section(5, ETAPES, "Bases de données")
-    etat = persister(final, centrales)
+    etat = enregistrer_dans_les_bases(final, centrales)
     for base, valeur in etat.items():
         texte = f"{len(final)} heures et {len(centrales)} centrales enregistrées" if valeur == "ok" else valeur
         afficher_detail(base, texte)

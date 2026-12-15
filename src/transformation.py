@@ -33,7 +33,7 @@ def vers_dataframe(mesures):
     return df.sort_values("date").reset_index(drop=True)
 
 
-def enrichir(df):
+def ajouter_colonnes_calendrier(df):
     """Ajoute les colonnes utiles à l'analyse : heure, jour et type de jour."""
     df = df.copy()
 
@@ -70,9 +70,9 @@ if __name__ == "__main__":
 
     configurer_journal()
     # On repart du dernier fichier brut, sans retélécharger
-    dernier_fichier = sorted(DOSSIER_RAW.glob("demande_*.json"))[-1]
-    donnees = lire_json(dernier_fichier)
+    fichier_recent = sorted(DOSSIER_RAW.glob("demande_*.json"))[-1]
+    donnees = lire_json(fichier_recent)
 
-    df = enrichir(vers_dataframe(extraire_mesures(donnees)))
+    df = ajouter_colonnes_calendrier(vers_dataframe(extraire_mesures(donnees)))
 
-    afficher_resume(df, dernier_fichier.name, donnees["nbDateAvecData"])
+    afficher_resume(df, fichier_recent.name, donnees["nbDateAvecData"])

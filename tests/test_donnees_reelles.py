@@ -4,7 +4,7 @@ import pandas as pd
 import pytest
 
 from src.stockage import lire_json
-from src.transformation import enrichir, extraire_mesures, vers_dataframe
+from src.transformation import ajouter_colonnes_calendrier, extraire_mesures, vers_dataframe
 
 
 FICHIER_REEL = Path(__file__).parent / "donnees" / "demande_reelle.json"
@@ -48,7 +48,7 @@ def test_demande_dans_une_plage_realiste(donnees_reelles):
 
 
 def test_chaque_ligne_enrichie_a_un_jour_et_une_heure(donnees_reelles):
-    df = enrichir(vers_dataframe(extraire_mesures(donnees_reelles)))
+    df = ajouter_colonnes_calendrier(vers_dataframe(extraire_mesures(donnees_reelles)))
 
     assert df["heure"].between(0, 23).all()
     assert df["jour_semaine"].notna().all()
