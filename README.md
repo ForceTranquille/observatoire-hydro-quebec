@@ -10,7 +10,7 @@ La demande d'Hydro-Québec aux 15 minutes, la température heure par heure et la
 [![Python 3.11+](https://img.shields.io/badge/Python-3.11%2B-3776AB?logo=python&logoColor=white)](https://www.python.org)
 [![pandas 3](https://img.shields.io/badge/pandas-3-150458?logo=pandas&logoColor=white)](https://pandas.pydata.org)
 [![Beautiful Soup](https://img.shields.io/badge/scraping-Beautiful_Soup-4B8BBE)](https://www.crummy.com/software/BeautifulSoup/)
-[![Tests](https://img.shields.io/badge/tests-193-2EA44F?logo=pytest&logoColor=white)](#qualité)
+[![Tests](https://img.shields.io/badge/tests-198-2EA44F?logo=pytest&logoColor=white)](#qualité)
 [![Sources](https://img.shields.io/badge/sources-3_ouvertes-0B3D6B)](#les-trois-sources)
 [![SQL](https://img.shields.io/badge/SQL-PostgreSQL_16-4169E1?logo=postgresql&logoColor=white)](docs/guide-technique.md#9-persistance-sql-et-nosql)
 [![NoSQL](https://img.shields.io/badge/NoSQL-MongoDB_7-47A248?logo=mongodb&logoColor=white)](docs/guide-technique.md#9-persistance-sql-et-nosql)
@@ -244,9 +244,9 @@ La conception est documentée par six diagrammes UML, réunis avec leurs explica
 
 | | |
 |---|---|
-| **Tests unitaires** | 184 tests `pytest`, un fichier par module. Les réponses HTTP sont simulées avec `monkeypatch`, MongoDB avec `mongomock`, AWS avec `moto`, Kafka avec de faux producteurs et consommateurs. Les tests PostgreSQL utilisent le vrai serveur de Docker, dans un schéma temporaire supprimé après chaque test. |
+| **Tests unitaires** | 189 tests `pytest`, un fichier par module. Les réponses HTTP sont simulées avec `monkeypatch`, MongoDB avec `mongomock`, AWS avec `moto`, Kafka avec de faux producteurs et consommateurs. Les tests PostgreSQL utilisent le vrai serveur de Docker, dans un schéma temporaire supprimé après chaque test. |
 | **Données réelles figées** | 6 tests sur une vraie réponse d'Hydro-Québec, versionnée dans `tests/donnees/` pour rester reproductible. |
-| **Intégration continue** | À chaque push : `flake8`, les 190 tests contre un vrai PostgreSQL et la construction de l'image Docker, sur GitHub Actions. Le rapport de tests est publié comme livrable. |
+| **Intégration continue** | À chaque push : `flake8`, les 195 tests contre un vrai PostgreSQL et la construction de l'image Docker, sur GitHub Actions. Le rapport de tests est publié comme livrable. |
 | **Intégration** | 3 tests sur les sources en direct, marqués `integration` et exclus par défaut. |
 | **Cas réels** | Chaque difficulté observée a son test : l'espace insécable de Wikipédia, la chute du 11 décembre, le trou de 36 heures, une source en panne avec et sans fichier de secours, un graphique qui plante. |
 | **Résilience** | Code de sortie 0 ou 1, journal à quatre niveaux, repli sur le dernier fichier brut quand une source ne répond pas, deux nouveaux essais par tâche dans Airflow. |
@@ -255,7 +255,7 @@ La conception est documentée par six diagrammes UML, réunis avec leurs explica
 
 ```powershell
 pip install -r requirements-dev.txt               # outils de test
-pytest -q                                        # 190 tests, sans Internet (6 demandent PostgreSQL, 3 demandent Airflow)
+pytest -q                                        # 195 tests, sans Internet (6 demandent PostgreSQL, 3 demandent Airflow)
 pytest -q -m integration                         # 3 tests, sources en direct
 ```
 
@@ -353,7 +353,7 @@ La [page d'accueil de la documentation](docs/README.md) indique par où commence
 - [x] Collecte en flux avec Kafka : producteur, sujet, consommateur
 - [x] Image Docker du pipeline et chaîne CI en six étapes avec GitHub Actions
 - [x] ETL sur AWS : S3 en entrée, crawler Glue, requête Athena, S3 en sortie
-- [x] 193 tests sur trois niveaux, conception UML
+- [x] 198 tests sur trois niveaux, conception UML
 - [x] Documents de l'énoncé : workflow, besoins en données, approche 2, éthique
 - [x] Pauses aléatoires de 13, 15 ou 18 s entre deux requêtes vers le même site
 - [x] Orchestration avec Airflow : DAG de neuf tâches planifié toutes les 6 heures, travail Airflow du cours, comparaison Airflow, Prefect, Luigi et NiFi

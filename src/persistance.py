@@ -167,18 +167,23 @@ def enregistrer_nosql(df, centrales, base):
 # --- Les deux bases ---
 
 def persister(df, centrales, parametres_sql=POSTGRES, base_nosql=None):
-    """Enregistre dans PostgreSQL et dans MongoDB.
+    """Enregistre dans PostgreSQL et dans MongoDB, et retourne l'état de chaque base.
 
     Une base non configurée est sautée ; une base en panne est journalisée en ERROR
     sans arrêter le pipeline ni empêcher l'autre : le CSV, déjà écrit, reste le livrable de référence.
+    État retourné pour chaque base : "ok", "sautée" ou "erreur".
     """
+    etat = {"PostgreSQL": "sautée", "MongoDB": "sautée"}
+
     if not parametres_sql.get("password"):
         log.info("SQL : POSTGRES_PASSWORD n'est pas défini, écriture dans PostgreSQL sautée")
     else:
         try:
             enregistrer_sql(df, centrales, parametres_sql)
+            etat["PostgreSQL"] = "ok"
         except psycopg.Error as erreur:
             log.error("SQL : enregistrement impossible (%s)", erreur)
+            etat["PostgreSQL"] = "erreur"
 
     base = base_nosql
     try:
@@ -186,12 +191,16 @@ def persister(df, centrales, parametres_sql=POSTGRES, base_nosql=None):
             base = connecter_mongodb()
         if base is not None:
             enregistrer_nosql(df, centrales, base)
+            etat["MongoDB"] = "ok"
     except PyMongoError as erreur:
         log.error("NoSQL : enregistrement impossible (%s)", erreur)
+        etat["MongoDB"] = "erreur"
     finally:
         # Une connexion ouverte ici est fermée ici ; celle reçue en paramètre appartient à l'appelant
         if base_nosql is None and base is not None:
             base.client.close()
+
+    return etat
 
 
 if __name__ == "__main__":

@@ -406,7 +406,7 @@ git push
 
 ## 12. Journalisation
 
-`src/journal.py` configure le logger racine une seule fois, au point d'entrée : un fichier `logs/pipeline.log` en UTF-8 et la console, avec le format :
+`src/journal.py` configure le logger racine une seule fois, au point d'entrée. Le fichier `logs/pipeline.log`, en UTF-8, reçoit tout à partir du niveau `INFO`, avec le format :
 
 ```
 2026-12-14 10:25:41 | WARNING | src.qualite              | Variation brusque de -4547 MW le 11/12 à 10:45 (seuil : 2000 MW)
@@ -420,6 +420,30 @@ git push
 | `CRITICAL` | Arrêt du pipeline |
 
 Les créneaux vides d'Hydro-Québec sont un comportement normal de la source : ils sont journalisés en `INFO`, pour que les vrais avertissements ne se perdent pas.
+
+### La console du pipeline
+
+`python mod_main.py` appelle `configurer_journal(console=logging.WARNING)` : la console n'affiche pas le journal ligne par ligne, mais les six étapes du pipeline, chacune avec ses détails, et les avertissements à l'endroit où ils surviennent (préfixés par `!`). Le résumé de la demande suit.
+
+```
+  [1/6] Collecte des sources
+        Demande       192 créneaux de 15 min · demande_20261214_1815.json
+        Météo         192 heures · meteo_20261214_1815.json
+        Centrales     63 centrales · centrales_20261214_1815.json
+
+  [3/6] Qualité et consolidation
+        ! Trou de 1 days 12:30:00 dans les données : du 11/12 à 11:30 au 13/12 à 00:00
+        ! Variation brusque de -4547 MW le 11/12 à 10:45 (seuil : 2000 MW)
+        Historique    20 fichiers bruts de demande combinés
+        Tableau       79 heures, du 10/12 00:00 au 14/12 18:00
+        Contrôle      1 heure signalée · 1 trou de collecte
+
+  [5/6] Bases de données
+        PostgreSQL    79 heures et 63 centrales enregistrées
+        MongoDB       79 heures et 63 centrales enregistrées
+```
+
+Les fonctions d'affichage sont dans `affichage.py` (`afficher_section()`, `afficher_detail()`), et `persister()` retourne l'état de chaque base (`ok`, `sautée` ou `erreur`) pour la section 5. Les commandes `consommer` et `aws`, et les tâches Airflow, gardent le journal complet dans la console.
 
 ## 13. Tests
 
@@ -435,16 +459,16 @@ Les créneaux vides d'Hydro-Québec sont un comportement normal de la source : i
 | `test_fusion.py` | 6 | Moyenne horaire, heures incomplètes, propagation de l'anomalie, jointure |
 | `test_modele.py` | 5 | Valeurs par défaut, aller-retour JSON, capacité totale |
 | `test_persistance.py` | 13 | Création des tables, mise à jour sans doublon en SQL et en NoSQL, contraintes `CHECK`, transaction annulée, base non configurée, panne d'une base |
-| `test_pipeline.py` | 7 | Fichier de secours, absence de secours, codes de sortie, graphiques en panne, sérialisation des centrales |
+| `test_pipeline.py` | 10 | Fichier de secours, absence de secours, codes de sortie, graphiques en panne, accords au pluriel, trous du tableau horaire, sérialisation des centrales |
 | `test_flux.py` | 15 | Messages et clés, confirmation, Kafka absent ou en panne, rangement dans MongoDB, relecture sans doublon, offsets, commandes de `mod_main.py`, dont `aws` |
 | `test_etl_aws.py` | 17 | Buckets existants ou créés, dépôt sans BOM et remplacé, crawler prêt, en échec ou trop lent, requête Athena réussie ou refusée, chaîne complète, identifiants absents, piste selon l'erreur |
 | `test_orchestration.py` | 21 | Lecture des zones de fichiers, chemin du CSV en texte pour le XCom, tâches sautées sans Kafka ou sans AWS, échec quand Kafka n'a pas tout reçu, piste d'erreur AWS, identifiants illisibles, ordre des tâches des deux DAG, règle de la tâche `fin`, `collecter()` et `imprimer()` (avec Airflow seulement) |
 | `test_graphiques.py` | 16 | Jours complets, heures de nuit, pente connue, trous, trois images créées, cas sans données, trois GIF créés, une image par heure, pause finale, aucun GIF sans animation |
 | `test_affichage.py` | 7 | Format des MW, barres, pointes, DataFrame vide |
-| `test_journal.py` | 3 | Fichier, niveau et message, détails de Kafka masqués |
+| `test_journal.py` | 4 | Fichier, niveau et message, détails de Kafka masqués, console réduite aux avertissements |
 | `test_donnees_reelles.py` | 6 | Vrai fichier figé : conformité, pas de trou, plage réaliste |
 | `test_integration.py` | 3 | Sources en direct, exclus par défaut |
-| **Total** | **193** | |
+| **Total** | **198** | |
 
 Les échantillons des tests unitaires reprennent des valeurs réelles, modifiées pour couvrir les cas limites. Le fichier `tests/donnees/demande_reelle.json` est une vraie réponse d'Hydro-Québec, figée pour que les tests restent reproductibles.
 
@@ -478,7 +502,7 @@ Les six étapes vues en classe, sur GitHub Actions :
 | 1. *Pull* | Le développeur part de la dernière version de `main` |
 | 2. *Push* | Un push ou une pull request sur `main` déclenche la chaîne |
 | 3. Serveur CI | Une machine Ubuntu de GitHub, avec un service PostgreSQL 16 jetable |
-| 4. *Build* | Installation de `requirements-dev.txt`, contrôle du code avec `flake8`, 190 tests (PostgreSQL compris ; les 3 tests d'Airflow sont sautés), construction de l'image Docker |
+| 4. *Build* | Installation de `requirements-dev.txt`, contrôle du code avec `flake8`, 195 tests (PostgreSQL compris ; les 3 tests d'Airflow sont sautés), construction de l'image Docker |
 | 5. Notification | Résumé dans l'onglet Actions ; courriel de GitHub si la chaîne échoue ; badge rouge ou vert dans le README |
 | 6. Livrable | Artefact téléchargeable : le rapport de tests (`rapport-tests.xml`) et l'exemple de tableau consolidé |
 

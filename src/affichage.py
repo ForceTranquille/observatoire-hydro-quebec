@@ -20,11 +20,28 @@ def barre(valeur, minimum, maximum):
     return "█" * (1 + round(proportion * (LARGEUR_BARRE - 1)))
 
 
-def afficher_resume(df, nom_fichier=None, attendu=None):
-    """Affiche un résumé lisible de la demande d'électricité dans le terminal."""
+def afficher_entete():
+    """Affiche le bandeau du programme."""
     print("═" * LARGEUR_CADRE)
     print("  OBSERVATOIRE HYDRO-QUÉBEC · Demande d'électricité au Québec")
     print("═" * LARGEUR_CADRE)
+
+
+def afficher_section(numero, total, nom):
+    """Ouvre une étape du pipeline : [2/6] Nom. Ses détails et ses avertissements s'affichent dessous."""
+    print()
+    print(f"  [{numero}/{total}] {nom}")
+
+
+def afficher_detail(libelle, texte):
+    """Une ligne de détail sous l'étape en cours, alignée en colonnes."""
+    print(f"        {libelle:<13} {texte}")
+
+
+def afficher_resume(df, nom_fichier=None, attendu=None, entete=True):
+    """Affiche un résumé lisible de la demande d'électricité dans le terminal."""
+    if entete:
+        afficher_entete()
 
     if df.empty:
         print("  Aucune mesure à afficher.")

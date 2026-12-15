@@ -154,8 +154,9 @@ def test_persister_saute_postgresql_sans_mot_de_passe(base_mongo, caplog, monkey
     caplog.set_level(logging.INFO)
     monkeypatch.setattr(persistance, "enregistrer_sql", lambda *args: pytest.fail("PostgreSQL appelé"))
 
-    persister(tableau(), CENTRALES, {**POSTGRES, "password": None}, base_mongo)
+    etat = persister(tableau(), CENTRALES, {**POSTGRES, "password": None}, base_mongo)
 
+    assert etat == {"PostgreSQL": "sautée", "MongoDB": "ok"}
     assert "POSTGRES_PASSWORD n'est pas défini" in caplog.text
     assert base_mongo["demande_horaire"].count_documents({}) == 2
 
@@ -166,8 +167,9 @@ def test_persister_continue_si_postgresql_echoue(base_mongo, caplog, monkeypatch
 
     monkeypatch.setattr(persistance, "enregistrer_sql", panne)
 
-    persister(tableau(), CENTRALES, {**POSTGRES, "password": "x"}, base_mongo)
+    etat = persister(tableau(), CENTRALES, {**POSTGRES, "password": "x"}, base_mongo)
 
+    assert etat == {"PostgreSQL": "erreur", "MongoDB": "ok"}
     assert "SQL : enregistrement impossible" in caplog.text
     assert base_mongo["demande_horaire"].count_documents({}) == 2
 
@@ -181,8 +183,9 @@ def test_persister_continue_si_mongodb_echoue(caplog, monkeypatch):
     monkeypatch.setattr(persistance, "enregistrer_sql", lambda *args: ecritures_sql.append(args))
     monkeypatch.setattr(persistance, "enregistrer_nosql", panne)
 
-    persister(tableau(), CENTRALES, {**POSTGRES, "password": "x"}, mongomock.MongoClient()["test"])
+    etat = persister(tableau(), CENTRALES, {**POSTGRES, "password": "x"}, mongomock.MongoClient()["test"])
 
+    assert etat == {"PostgreSQL": "ok", "MongoDB": "erreur"}
     assert "NoSQL : enregistrement impossible" in caplog.text
     assert len(ecritures_sql) == 1
 

@@ -10,7 +10,7 @@ Tout ce que l'énoncé du TP demande, au même endroit : la conformité de chaqu
 |---|---|---|
 | 1. Travail individuel ou en équipe de 2 ou 3 | Travail individuel | — |
 | 2. Collecte par web scraping et par appels d'API | `src/collecte/scraping_centrales.py` ; `src/collecte/api_demande.py`, `src/collecte/api_meteo.py` | `tests/test_scraping_centrales.py`, `test_api_demande.py`, `test_api_meteo.py` |
-| 2. Approche 1 : programmation Python | Tout le dépôt | `pytest -q` : 190 tests sans Internet |
+| 2. Approche 1 : programmation Python | Tout le dépôt | `pytest -q` : 195 tests sans Internet |
 | 2. Approche 2 : outil ou agent IA | [Approche 2](#4-approche-2--un-agent-ia) : essais et comparaison | — |
 | 3. Notation et workflow, décrits avant le code | [Workflow](#2-workflow-de-la-collecte) | — |
 | 4.a.i Domaine d'intérêt | Énergie électrique au Québec ([besoins](#1-besoins-en-données)) | — |
@@ -196,7 +196,7 @@ L'énoncé demande deux approches. L'approche 1 est le code Python de ce dépôt
 | Critère | Approche 1 : Python | Approche 2 : agent IA |
 |---|---|---|
 | Mise en route | Écrire, tester et documenter du code | Une consigne suffit |
-| Reproductibilité | Même commande, même résultat ; 193 tests automatisés | Dépend de l'outil, de la session et de la formulation |
+| Reproductibilité | Même commande, même résultat ; 198 tests automatisés | Dépend de l'outil, de la session et de la formulation |
 | Respect du `robots.txt` | Vérifié par le code avant chaque scraping | Non garanti : l'outil peut refuser ou ignorer la règle |
 | Collecte régulière | Toutes les 6 heures, par Airflow | Impossible sans intervention humaine |
 | Contrôle de qualité | Règles explicites, testées sur des cas réels | Un résumé peut tronquer ou arrondir sans le dire |

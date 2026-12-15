@@ -39,3 +39,20 @@ def test_les_details_techniques_de_kafka_sont_masques(journal_temporaire):
     contenu = journal_temporaire.read_text(encoding="utf-8")
     assert "Attempting bootstrap" not in contenu
     assert "Topic is not available" in contenu
+
+
+def test_la_console_peut_ne_montrer_que_les_avertissements(tmp_path, capsys):
+    configurer_journal(dossier=tmp_path, nom_fichier="test.log", console=logging.WARNING)
+    logging.getLogger("src.test").info("Détail technique")
+    logging.getLogger("src.test").warning("Source indisponible")
+
+    console = capsys.readouterr().err
+    fichier = (tmp_path / "test.log").read_text(encoding="utf-8")
+    assert "Détail technique" not in console
+    assert "! Source indisponible" in console
+    assert "Détail technique" in fichier  # le fichier garde tout
+
+    racine = logging.getLogger()
+    for handler in list(racine.handlers):
+        racine.removeHandler(handler)
+        handler.close()
