@@ -31,6 +31,7 @@ DPI_ANIMATION = 80
 IMAGES_PAR_SECONDE = 12
 PAUSE_FINALE_SECONDES = 4  # le graphique complet reste affiché avant que l'animation recommence
 ETAPES_MAX = 48
+OPACITE_TRACE = 0.18  # trace pâle de la série complète, sous la courbe animée
 
 JOURS = ["lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche"]
 MOIS = ["janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc."]
@@ -114,6 +115,7 @@ def tracer_profil_horaire(df, dossier, animer=True):
     courbes = []
     for jour, couleur in zip(jours, COULEURS_JOURS):
         heures = df[df["date"].dt.normalize() == jour].sort_values("heure")
+        ax.plot(heures["heure"], heures["demande_mw"], color=couleur, lw=2, alpha=OPACITE_TRACE)
         (ligne,) = ax.plot(heures["heure"], heures["demande_mw"], color=couleur, lw=2, label=nom_du_jour(jour))
         courbes.append((ligne, heures["heure"].to_numpy(), heures["demande_mw"].to_numpy()))
 
@@ -160,6 +162,7 @@ def tracer_demande_temperature(df, dossier, animer=True):
         f"Heures de 0 h à 4 h, {len(nuit)} heures, {periode(df)} · tendance indicative",
     )
     points = nuit.sort_values("date")[["temperature_c", "demande_mw"]].to_numpy()
+    ax.scatter(points[:, 0], points[:, 1], s=60, color=BLEU, alpha=OPACITE_TRACE, linewidth=0, zorder=2)
     nuage = ax.scatter(points[:, 0], points[:, 1], s=60, color=BLEU, edgecolor="white", linewidth=1.5, zorder=3)
 
     x = np.linspace(nuit["temperature_c"].min(), nuit["temperature_c"].max(), 10)
@@ -195,7 +198,7 @@ def tracer_chronologie(df, dossier, animer=True):
 
     df = df.sort_values("date")
     fig, ax = nouvelle_figure(
-        "Le contrôle de qualité signale, il ne cache rien",
+        "Trous de collecte et mesures signalées par le contrôle de qualité",
         f"Demande horaire, {periode(df)} · en gris : trous de collecte · en rouge : heures signalées",
         hauteur=4.6,
     )
@@ -204,6 +207,7 @@ def tracer_chronologie(df, dossier, animer=True):
     segment = (df["date"].diff() > TROU_MINIMUM).cumsum()
     morceaux = []
     for _, morceau in df.groupby(segment):
+        ax.plot(morceau["date"], morceau["demande_mw"], color=BLEU, lw=2, alpha=OPACITE_TRACE)
         (ligne,) = ax.plot(morceau["date"], morceau["demande_mw"], color=BLEU, lw=2)
         morceaux.append((ligne, morceau["date"], morceau["demande_mw"]))
 

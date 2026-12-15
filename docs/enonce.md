@@ -50,9 +50,9 @@ Tout ce que l'énoncé du TP demande, au même endroit : la conformité de chaqu
 
 ### Pourquoi ces trois sources
 
-- **La demande** est la variable à expliquer. Hydro-Québec ne garde que 48 heures : il faut la collecter régulièrement pour bâtir un historique.
-- **La température** est le facteur externe le plus lié au chauffage électrique, qui domine la consommation d'hiver au Québec.
-- **La capacité installée** permet de mettre la pointe en perspective : 28 000 MW, c'est quelle part de ce que le réseau peut produire ?
+- La demande est la variable à expliquer. Hydro-Québec n'en garde que 48 heures : il faut la collecter régulièrement pour avoir un historique.
+- La température est le facteur externe le plus lié au chauffage électrique, qui domine la consommation d'hiver au Québec.
+- La capacité installée donne l'échelle : elle dit quelle part de ce que le réseau peut produire une pointe de 28 000 MW représente.
 
 ### Données écartées
 
@@ -129,14 +129,14 @@ Image : [`uml/workflow.png`](uml/workflow.png)
 
 ### Comment le lire
 
-1. **Besoins.** Le domaine, la question de recherche et les données nécessaires sont fixés avant toute ligne de code ([besoins en données](#1-besoins-en-données)).
-2. **Collecte, source par source.** Pour la source scrapée, le `robots.txt` est lu d'abord ; s'il refuse, aucune requête n'est envoyée vers la page. Sinon, une pause de 13, 15 ou 18 secondes, tirée au hasard, sépare les deux requêtes vers le même site. Les API sont appelées directement.
-3. **Zone brute.** Chaque réponse valide est sauvegardée telle quelle dans un fichier JSON daté.
-4. **Flux.** Chaque mesure de demande est aussi publiée dans Kafka ; un consommateur indépendant la range dans MongoDB, à son rythme.
-5. **Secours.** Si une source ne répond pas, ou répond mal, le pipeline reprend son dernier fichier brut. S'il n'en existe aucun, il s'arrête avec le code de sortie 1.
-6. **Transformation.** Typage en DataFrame, contrôle de qualité qui signale sans supprimer, puis consolidation des trois sources en un tableau horaire.
-7. **Chargement.** Le tableau est écrit en CSV, puis enregistré dans une base SQL et une base NoSQL ; les graphiques sont redessinés, en image fixe et en animation.
-8. **Nuage.** Pendant une session AWS Learner Lab, le CSV est déposé dans S3, catalogué par un crawler Glue et interrogé avec Athena ; le résultat est publié dans un second bucket.
+1. Le domaine, la question de recherche et les données nécessaires sont fixés avant toute ligne de code ([besoins en données](#1-besoins-en-données)).
+2. Pour la source scrapée, le `robots.txt` est lu d'abord ; s'il refuse, aucune requête n'est envoyée vers la page. Sinon, une pause de 13, 15 ou 18 secondes, tirée au hasard, sépare les deux requêtes vers le même site. Les API sont appelées directement.
+3. Chaque réponse valide est sauvegardée telle quelle dans un fichier JSON daté.
+4. Chaque mesure de demande est aussi publiée dans Kafka ; un consommateur indépendant la range dans MongoDB, à son rythme.
+5. Si une source ne répond pas, ou répond mal, le pipeline reprend son dernier fichier brut. S'il n'en existe aucun, il s'arrête avec le code de sortie 1.
+6. Le pipeline type les données en DataFrame, contrôle leur qualité sans rien supprimer, puis consolide les trois sources en un tableau horaire.
+7. Le tableau est écrit en CSV, puis enregistré dans une base SQL et une base NoSQL ; les graphiques sont redessinés, en image fixe et en animation.
+8. Pendant une session AWS Learner Lab, le CSV est déposé dans S3, catalogué par un crawler Glue et interrogé avec Athena ; le résultat est publié dans un second bucket.
 
 Le code suit ce schéma pas à pas : `src/pipeline.py`, fonctions `extraire()`, `transformer()` et `executer()`. Toutes les 6 heures, Airflow déroule le même workflow, découpé en tâches : voir le [DAG](guide-technique.md#17-orchestration-avec-airflow) et [le cours et le TP](cours-et-tp.md).
 

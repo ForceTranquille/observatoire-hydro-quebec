@@ -34,7 +34,7 @@ La demande d'Hydro-Québec aux 15 minutes, la température heure par heure et la
 - [Premiers résultats](#premiers-résultats)
 - [Les trois sources](#les-trois-sources)
 - [Architecture](#architecture)
-- [Le cœur : un contrôle de qualité qui signale sans cacher](#le-cœur--un-contrôle-de-qualité-qui-signale-sans-cacher)
+- [Contrôle de qualité](#contrôle-de-qualité)
 - [Conception](#conception)
 - [Décisions techniques](#décisions-techniques)
 - [Éthique et sécurité](#éthique-et-sécurité)
@@ -48,7 +48,7 @@ La demande d'Hydro-Québec aux 15 minutes, la température heure par heure et la
 
 ## Pourquoi ce projet
 
-Hydro-Québec publie sa demande d'électricité en temps réel, mais seulement sur une fenêtre de 48 heures. Ce qui n'est pas collecté disparaît. Et un chiffre seul ne dit pas grand-chose : 28 000 MW un matin de décembre, est-ce beaucoup ? Est-ce le froid ? L'heure de pointe ? Que reste-t-il comme marge au réseau ?
+Hydro-Québec publie sa demande d'électricité en temps réel, mais ne garde que les 48 dernières heures : sans collecte régulière, il n'y a pas d'historique. Un chiffre seul ne dit pas non plus grand-chose. Pour interpréter 28 000 MW un matin de décembre, il faut savoir l'heure, la température et la capacité du réseau.
 
 Ce projet répond à une question précise :
 
@@ -85,14 +85,14 @@ Le processus a été décrit avant d'écrire le code, comme le demande l'énonc�
 
 Sur les données collectées du 10 au 14 décembre 2026 :
 
-- **Deux pointes par jour.** Le matin entre 7 h et 8 h, et en fin de journée vers 17 h–18 h. Le creux se situe la nuit, vers 3 h.
-- **La pointe la plus haute** atteint 28 492 MW (le 11 décembre à 7 h 45), soit environ **77 %** de la puissance hydroélectrique installée.
-- **Le dimanche, la pointe du matin est plus faible et plus tardive** : 26 100 MW à 8 h, contre plus de 28 200 MW en semaine.
-- **La température pèse sur le niveau de la demande.** La nuit, quand les habitudes de vie jouent peu, chaque degré de plus fait baisser la demande d'environ **470 MW**.
+- Deux pointes par jour : le matin entre 7 h et 8 h, et en fin de journée vers 17 h–18 h. Le creux est vers 3 h.
+- La mesure la plus haute atteint 28 492 MW (le 11 décembre à 7 h 45), environ 77 % de la puissance hydroélectrique installée.
+- Le dimanche, la pointe du matin est plus faible et plus tardive : 26 100 MW à 8 h, contre plus de 28 200 MW en semaine.
+- La nuit, quand les habitudes de vie jouent peu, chaque degré de plus fait baisser la demande d'environ 470 MW.
 
 ![Demande de nuit selon la température à Montréal, avec la droite de tendance](docs/captures/demande-temperature.gif)
 
-La réponse à la question de recherche est donc double : **les habitudes de vie fixent l'heure des pointes, et la température fixe leur niveau.**
+Les habitudes de vie fixent donc l'heure des pointes, et la température leur niveau.
 
 > Ces résultats portent sur quelques jours seulement. Ils illustrent la méthode et deviendront plus solides à mesure que l'historique s'allonge.
 >
@@ -155,9 +155,9 @@ observatoire-hydro-quebec/
 └── mod_main.py              Point d'entrée unique : pipeline, consommer, aws
 ```
 
-## Le cœur : un contrôle de qualité qui signale sans cacher
+## Contrôle de qualité
 
-Le 11 décembre à 10 h 45, la demande passe de 26 243 MW à 21 696 MW, soit **−4 547 MW en 15 minutes**, puis reste basse. Cette chute a servi de cas réel pour construire le contrôle de qualité.
+Le 11 décembre à 10 h 45, la demande passe de 26 243 MW à 21 696 MW, soit −4 547 MW en 15 minutes, puis reste basse. C'est sur ce cas réel que le contrôle de qualité a été construit.
 
 ![Chronologie de la demande : trous de collecte en gris, heures signalées en rouge](docs/captures/qualite-chronologie.gif)
 
@@ -168,11 +168,11 @@ La démarche suivie, de l'observation à la décision :
 3. **Voisines** : ce n'est pas un point isolé, mais un changement de niveau soutenu.
 4. **Météo** : +1 °C, une variation normale qui n'explique rien.
 5. **Cause** : aucune panne majeure rapportée ce jour-là.
-6. **Décision** : la mesure est **signalée, documentée et conservée**. Sa cause reste inconnue.
+6. **Décision** : la mesure est signalée, documentée et conservée. Sa cause reste inconnue.
 
-Le seuil de détection n'est pas inventé : il vient des données. Les variations normales entre deux mesures de 15 minutes ne dépassent pas 784 MW, même pendant la montée rapide du matin. Le seuil est fixé à 2 000 MW.
+Le seuil est tiré des données : les variations normales entre deux mesures de 15 minutes ne dépassent pas 784 MW, même pendant la montée rapide du matin. Le seuil est fixé à 2 000 MW.
 
-La règle ne compare que des mesures **réellement consécutives**. Sans cette précaution, la reprise après un trou de 36 heures aurait déclenché une fausse alerte :
+La règle ne compare que des mesures réellement consécutives. Sinon, la reprise après un trou de 36 heures aurait déclenché une fausse alerte :
 
 ```python
 INTERVALLE_NORMAL = pd.Timedelta(minutes=15)
@@ -223,7 +223,7 @@ La conception est documentée par six diagrammes UML, réunis avec leurs explica
 | **La date comme clé, en SQL comme en NoSQL** | Relancer le pipeline met une heure à jour au lieu de la dupliquer : la persistance est idempotente. |
 | **Un seul point d'entrée et un code de sortie** | `python mod_main.py` renvoie 0 ou 1 : le Planificateur de tâches et la chaîne CI savent si l'exécution a réussi. Aucun fichier de script à côté : tout passe par `mod_main.py` et les modules. |
 | **Airflow dans Docker, avec sa propre base** | Airflow ne tourne pas sous Windows : il vit dans un conteneur du profil `airflow`. Son historique d'exécutions va dans une base PostgreSQL séparée, pour que la base du projet ne contienne que des données d'Hydro-Québec. Le DAG est un module de `src/orchestration/`, lu par Airflow, jamais lancé à la main. |
-| **Des tâches qui se passent des fichiers, pas des tableaux** | Chaque tâche Airflow tourne dans son propre processus. Elles s'échangent les données par la zone brute et le CSV consolidé ; seul le chemin du CSV passe d'une tâche à l'autre. |
+| **Les tâches échangent des fichiers** | Chaque tâche Airflow tourne dans son propre processus. Elles s'échangent les données par la zone brute et le CSV consolidé ; seul le chemin du CSV passe d'une tâche à l'autre. |
 | **Airflow en local plutôt qu'un service en ligne** | Les identifiants du Learner Lab AWS expirent après chaque session. La collecte reste locale et continue ; la tâche `publier_aws` publie vers le nuage quand une session est ouverte, et se met en « sautée » sinon. |
 | **Les buckets du Learner Lab, avec des dossiers `input/` et `output/`** | Le Learner Lab interdit de créer un bucket et de supprimer un objet. L'ETL écrit donc dans les deux buckets fournis, rangés par dossiers, et remplace un seul objet à chaque dépôt au lieu d'en accumuler. |
 | **Des opérateurs Bash et Python, comme en classe** | Le DAG reprend la forme vue dans le cours (`BashOperator`, `PythonOperator`, dépendances avec `>>`) plutôt que les décorateurs, plus récents mais moins explicites. |
@@ -231,15 +231,14 @@ La conception est documentée par six diagrammes UML, réunis avec leurs explica
 
 ## Éthique et sécurité
 
-- **Le `robots.txt` est vérifié par le code avant tout scraping.** S'il interdit l'accès, répond 403 ou ne répond pas, la collecte est abandonnée. La règle est dans le code, pas seulement dans le rapport.
-- **Le robot s'identifie** avec le nom du projet et un moyen de contact.
-- **Les requêtes sont espacées** : 13, 15 ou 18 secondes, au hasard, entre le `robots.txt` et la page.
-- Détail des règles et des verdicts : [éthique de la collecte](docs/enonce.md#3-éthique-de-la-collecte).
-- **Quatre collectes par jour au plus.** La fenêtre de 48 heures de la source laisse une large marge.
-- **Aucune donnée personnelle**, donc rien à anonymiser avant une jointure. Les trois sources sont des données publiques agrégées.
-- **Un robot honnête.** Le `User-Agent` identifie le projet. Pas de proxy ni d'horaire aléatoire pour masquer l'origine des requêtes : le site autorise la collecte, et quatre requêtes par jour ne le justifieraient pas.
-- **Aucun secret dans le dépôt.** Les identifiants AWS restent dans le fichier de configuration local d'AWS, en dehors du projet.
-- **Les licences sont respectées** : mention des sources, usage non commercial pour les données d'Hydro-Québec.
+- Le code lit le `robots.txt` avant tout scraping. S'il interdit l'accès, répond 403 ou ne répond pas, la collecte est abandonnée.
+- Le `User-Agent` donne le nom du projet et un moyen de contact. Pas de proxy ni d'horaire aléatoire pour masquer l'origine des requêtes : le site autorise la collecte, et quatre requêtes par jour n'en demandent pas tant.
+- 13, 15 ou 18 secondes, au hasard, entre le `robots.txt` et la page.
+- Le détail des règles et les verdicts par site sont dans [éthique de la collecte](docs/enonce.md#3-éthique-de-la-collecte).
+- Quatre collectes par jour au plus ; la fenêtre de 48 heures de la source laisse de la marge.
+- Aucune donnée personnelle : les trois sources sont publiques et agrégées, il n'y a rien à anonymiser avant une jointure.
+- Aucun secret dans le dépôt : les mots de passe sont dans `.env`, ignoré par Git, et les identifiants AWS dans `~/.aws`.
+- Les sources sont citées, et les données d'Hydro-Québec servent à un usage non commercial, comme le demande leur licence.
 
 ## Qualité
 
@@ -320,18 +319,18 @@ Le livrable du pipeline est un tableau horaire consolidé. Un exemple réel est 
 
 ## Limites connues
 
-- **Historique court.** La collecte a été interrompue du 11 décembre à 11 h 30 au 13 décembre à minuit ; ces données sont perdues. C'est ce qui a mené à l'automatisation.
-- **La détection repère les ruptures, pas les niveaux anormaux.** Après la chute du 11 décembre, les heures restées basses ne sont pas signalées.
-- **Puissance installée n'est pas puissance disponible.** La capacité ne tient compte ni des groupes en entretien, ni de l'éolien et des centrales privées.
-- **Alignement horaire.** La demande d'une heure est une moyenne sur 60 minutes ; la température est une valeur ponctuelle au début de l'heure.
-- **Une seule ville.** La température de Montréal représente tout le Québec : c'est un biais connu, à corriger avec plusieurs stations pondérées par la population.
-- **Dérive des données.** Un modèle entraîné sur l'hiver verra des données d'été très différentes. L'historique devra couvrir au moins une année complète.
-- **Le nuage d'un compte étudiant.** Le Learner Lab interdit de créer un bucket, de supprimer un objet et de passer le rôle `LabRole` ; ses identifiants expirent à chaque session. L'ETL AWS ne tourne donc que pendant une session ouverte.
-- **Airflow en mode développement.** Le conteneur utilise `airflow standalone`, sans écran de connexion, sur le poste seulement. En production, il faudrait séparer l'ordonnanceur et le serveur web, et activer l'authentification.
+- L'historique est court. La collecte a été interrompue du 11 décembre à 11 h 30 au 13 décembre à minuit et ces données sont perdues ; c'est ce qui a mené à l'automatisation.
+- La détection repère les ruptures, pas les niveaux anormaux : après la chute du 11 décembre, les heures restées basses ne sont pas signalées.
+- La puissance installée n'est pas la puissance disponible. La capacité ne tient compte ni des groupes en entretien, ni de l'éolien, ni des centrales privées.
+- La demande d'une heure est une moyenne sur 60 minutes, alors que la température est une valeur ponctuelle au début de l'heure.
+- La température de Montréal représente tout le Québec. C'est un biais connu, à corriger avec plusieurs stations pondérées par la population.
+- Un modèle entraîné sur l'hiver verra des données d'été très différentes : l'historique devra couvrir au moins une année complète.
+- Le Learner Lab interdit de créer un bucket, de supprimer un objet et de passer le rôle `LabRole`, et ses identifiants expirent à chaque session. L'ETL AWS ne tourne donc que pendant une session ouverte.
+- Le conteneur Airflow utilise `airflow standalone`, sans écran de connexion, sur le poste seulement. En production, il faudrait séparer l'ordonnanceur et le serveur web, et activer l'authentification.
 
 ## Documentation
 
-Tout part de **[la page d'accueil de la documentation](docs/README.md)**, qui dit par où commencer selon ce qu'on cherche.
+La [page d'accueil de la documentation](docs/README.md) indique par où commencer selon ce que vous cherchez.
 
 | Document | Ce qu'on y trouve |
 |---|---|

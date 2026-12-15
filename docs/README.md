@@ -1,10 +1,8 @@
 # Documentation
 
-La documentation de l'Observatoire Hydro-Québec tient en cinq pages et un dossier de livrables. Chaque sujet est traité à un seul endroit ; les autres pages y renvoient.
-
 ## Par où commencer
 
-| Vous êtes… | Lisez d'abord | Puis |
+| Pour | Commencer par | Ensuite |
 |---|---|---|
 | **Correcteur du TP** | [Le TP, exigence par exigence](enonce.md) : chaque exigence et où elle se trouve | Les [livrables](#livrables), puis [le cours et le TP](cours-et-tp.md) |
 | **Recruteur ou gestionnaire** | Le [README du projet](../README.md) : la question, les résultats, les choix | La [présentation](livrables/presentation-observatoire-hydro-quebec.pdf), 15 diapositives |

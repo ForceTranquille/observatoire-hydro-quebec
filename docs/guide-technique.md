@@ -514,17 +514,29 @@ s3://<bucket de sortie>/output/resultats/profil_horaire.csv
 | `publier_resultat(s3, identifiant, …)` | Copie le CSV écrit par Athena sous un nom stable : `output/resultats/profil_horaire.csv` |
 | `executer(…)` et `main()` | Les trois étapes, et un code de sortie 0 ou 1 |
 
-**Les dossiers `input/` et `output/`.** Dans un bucket S3, un « dossier » n'est qu'un préfixe dans le nom de l'objet. Le lab du cours impose ses propres buckets (`data-science-bucket--…` et `glue-1950-bucket--…`) et interdit d'en créer : les préfixes `input/` et `output/` gardent visible le rôle de chaque fichier, quels que soient les noms des buckets.
+#### Les dossiers `input/` et `output/`
 
-**Pourquoi une commande à part.** Les identifiants du Learner Lab expirent à la fin de chaque session : l'ETL AWS se lance à la main, session ouverte, au lieu d'être planifié toutes les 6 heures comme la collecte.
+Dans un bucket S3, un « dossier » n'est qu'un préfixe dans le nom de l'objet. Le lab du cours impose ses propres buckets (`data-science-bucket--…` et `glue-1950-bucket--…`) et interdit d'en créer : les préfixes `input/` et `output/` gardent visible le rôle de chaque fichier, quels que soient les noms des buckets.
 
-**Identifiants.** boto3 les lit dans `C:\Users\<vous>\.aws\credentials`, jamais dans le dépôt. Au début de chaque session, recopier le bloc *AWS Details → AWS CLI* du Learner Lab dans ce fichier, puis vérifier avec `aws sts get-caller-identity`.
+#### Quand l'ETL AWS tourne
 
-**Droits du Learner Lab.** Selon le cours, le rôle `voclabs` peut refuser la création de bucket par programme (`AccessDenied`). Dans ce cas, créer les deux buckets une fois dans la console S3 : le programme les réutilise ensuite sans chercher à les recréer.
+Les identifiants du Learner Lab expirent à la fin de chaque session. L'ETL AWS tourne donc seulement quand une session est ouverte : à la main avec `python mod_main.py aws`, ou par la tâche Airflow `publier_aws`, qui est sautée quand elle ne trouve pas d'identifiants.
 
-**Rôle du crawler.** Le crawler Glue a besoin d'un rôle IAM que le lab nous laisse lui confier (`iam:PassRole`). Son nom dépend du lab : `LabRole` dans le Learner Lab général, `gluelab` dans le lab Glue du cours. Le mettre dans `GLUE_ROLE`, dans `.env`.
+#### Identifiants
 
-**Noms des buckets.** Un nom de bucket est unique dans tout AWS. Si `observatoire-hydro-quebec-input` est déjà pris, changer `S3_ENTREE` et `S3_SORTIE` dans `.env`.
+boto3 les lit dans `C:\Users\<vous>\.aws\credentials`, jamais dans le dépôt. Au début de chaque session, recopier le bloc *AWS Details → AWS CLI* du Learner Lab dans ce fichier, puis vérifier avec `aws sts get-caller-identity`.
+
+#### Droits du Learner Lab
+
+Le rôle `voclabs` refuse `s3:CreateBucket`, par programme comme dans la console, et `s3:DeleteObject`. Le programme utilise donc les deux buckets fournis par le lab : il vérifie qu'ils existent avant toute tentative de création, et remplace un seul objet à chaque dépôt.
+
+#### Rôle du crawler
+
+Le crawler Glue a besoin d'un rôle IAM que le lab nous laisse lui confier (`iam:PassRole`). Son nom dépend du lab : `LabRole` dans le Learner Lab général, `gluelab` dans le lab Glue du cours. Le mettre dans `GLUE_ROLE`, dans `.env`.
+
+#### Noms des buckets
+
+Un nom de bucket est unique dans tout AWS. Si `observatoire-hydro-quebec-input` est déjà pris, changer `S3_ENTREE` et `S3_SORTIE` dans `.env`.
 
 ```powershell
 aws sts get-caller-identity          # la session Learner Lab répond
@@ -610,13 +622,13 @@ Deux conventions relient les étapes à Airflow :
 - **Une étape qui échoue lève une exception.** La tâche passe au rouge, Airflow la réessaie, et l'erreur est dans le journal de la tâche.
 - **Une étape qui n'a rien à faire retourne `False`.** Le DAG la marque « sautée » (`AirflowSkipException`) : sans Kafka, `diffuser` et `consommer` sont sautées, pas en échec.
 
-### Des fichiers entre les tâches, pas des tableaux
+### Échanges entre les tâches
 
 Chaque tâche tourne dans son propre processus. Les tâches ne partagent donc rien en mémoire : elles se passent les données par la zone brute (`data/raw`) et par le CSV consolidé (`data/processed`). Entre `transformer` et les trois tâches suivantes, Airflow ne transmet que le **chemin** du CSV, un texte court rangé dans sa base (un *XCom*). Un tableau de plusieurs milliers de lignes n'a pas sa place dans un XCom.
 
 Pour la même raison, `pipeline.py` a été découpé en deux fonctions, `extraire()` et `transformer()`, utilisées à la fois par `python mod_main.py` et par le DAG : le code n'existe qu'une fois.
 
-### Les bases de données, toujours par Python
+### Les bases de données
 
 Airflow ne remplace pas le code de persistance : la tâche `charger` appelle `persister()` de `persistance.py`, qui écrit dans PostgreSQL avec **psycopg** et dans MongoDB avec **pymongo**, exactement comme le pipeline en ligne de commande. La tâche `consommer` utilise aussi pymongo, par `flux/consommateur.py`.
 
