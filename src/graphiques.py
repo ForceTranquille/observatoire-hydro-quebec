@@ -110,6 +110,8 @@ def tracer_profil_horaire(df, dossier, animer=True):
     if not jours:
         log.warning("Profil horaire non tracé : aucun jour complet de 24 heures")
         return None
+    log.info("Profil horaire : %d jours complets (%s)", len(jours),
+             ", ".join(j.strftime("%d/%m") for j in jours))
 
     fig, ax = nouvelle_figure(
         "La demande heure par heure, jour par jour",
