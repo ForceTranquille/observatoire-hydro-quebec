@@ -186,15 +186,8 @@ def tracer_demande_temperature(df, dossier, animer=True):
     return enregistrer(fig, dossier, "demande-temperature.png", len(points), dessiner_etape if animer else None)
 
 
-def trous(df):
-    """Retourne les paires (début, fin) des périodes où il manque plus d'une heure."""
-    dates = df["date"].sort_values().reset_index(drop=True)
-    ecarts = dates.diff()
-    return [(dates[i - 1], dates[i]) for i in ecarts[ecarts > TROU_MINIMUM].index]
-
-
 def tracer_chronologie(df, dossier, animer=True):
-    """Toute la série dans le temps : les trous sont grisés et les heures signalées en rouge."""
+    """Toute la série dans le temps : la ligne s'interrompt aux trous et les heures signalées sont en rouge."""
     if df.empty:
         log.warning("Chronologie non tracée : aucune donnée")
         return None
@@ -202,7 +195,7 @@ def tracer_chronologie(df, dossier, animer=True):
     df = df.sort_values("date")
     fig, ax = nouvelle_figure(
         "Trous de collecte et mesures signalées par le contrôle de qualité",
-        f"Demande horaire, {periode(df)} · en gris : trous de collecte · en rouge : heures signalées",
+        f"Demande horaire, {periode(df)} · ligne coupée : trou de collecte · en rouge : heures signalées",
         hauteur=4.6,
     )
 
@@ -213,9 +206,6 @@ def tracer_chronologie(df, dossier, animer=True):
         ax.plot(morceau["date"], morceau["demande_mw"], color=BLEU, lw=2, alpha=OPACITE_TRACE)
         (ligne,) = ax.plot(morceau["date"], morceau["demande_mw"], color=BLEU, lw=2)
         morceaux.append((ligne, morceau["date"], morceau["demande_mw"]))
-
-    for debut, fin in trous(df):
-        ax.axvspan(debut, fin, color="#f1f1f1", zorder=0)
 
     signalees = df[df["anomalie"].astype(bool)]
     (points_rouges,) = ax.plot(signalees["date"], signalees["demande_mw"], "o", ms=8, color=ROUGE, mec="white", mew=2,

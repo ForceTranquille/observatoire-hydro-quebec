@@ -372,7 +372,7 @@ Après la sauvegarde du CSV, `main()` redessine les trois graphiques de la docum
 |---|---|
 | `tracer_profil_horaire(df, dossier)` | Une courbe par jour complet (24 heures), les quatre derniers au maximum |
 | `tracer_demande_temperature(df, dossier)` | Heures de 0 h à 4 h sans anomalie, avec la droite de tendance et sa pente en MW par degré |
-| `tracer_chronologie(df, dossier)` | Toute la série : la ligne est coupée à chaque trou, le trou est grisé et les heures signalées sont en rouge |
+| `tracer_chronologie(df, dossier)` | Toute la série : la ligne est coupée à chaque trou et les heures signalées sont en rouge |
 | `enregistrer(fig, dossier, nom, nb_etapes, dessiner_etape)` | Sauvegarde le PNG, puis, si une fonction d'étape est fournie, le GIF animé avec `FuncAnimation` et `PillowWriter` |
 | `generer_graphiques(df, dossier, animer=True)` | Appelle les trois et retourne la liste des PNG créés ; `animer=False` saute les GIF (tests rapides) |
 
@@ -459,16 +459,16 @@ Les fonctions d'affichage sont dans `affichage.py` (`afficher_section()`, `affic
 | `test_fusion.py` | 6 | Moyenne horaire, heures incomplètes, propagation de l'anomalie, jointure |
 | `test_modele.py` | 5 | Valeurs par défaut, aller-retour JSON, capacité totale |
 | `test_persistance.py` | 13 | Création des tables, mise à jour sans doublon en SQL et en NoSQL, contraintes `CHECK`, transaction annulée, base non configurée, panne d'une base |
-| `test_pipeline.py` | 10 | Fichier de secours, absence de secours, codes de sortie, graphiques en panne, accords au pluriel, trous du tableau horaire, sérialisation des centrales |
+| `test_pipeline.py` | 11 | Fichier de secours, absence de secours, codes de sortie, graphiques en panne, accords au pluriel, trous du tableau horaire, sérialisation des centrales |
 | `test_flux.py` | 15 | Messages et clés, confirmation, Kafka absent ou en panne, rangement dans MongoDB, relecture sans doublon, offsets, commandes de `mod_main.py`, dont `aws` |
 | `test_etl_aws.py` | 17 | Buckets existants ou créés, dépôt sans BOM et remplacé, crawler prêt, en échec ou trop lent, requête Athena réussie ou refusée, chaîne complète, identifiants absents, piste selon l'erreur |
 | `test_orchestration.py` | 21 | Lecture des zones de fichiers, chemin du CSV en texte pour le XCom, tâches sautées sans Kafka ou sans AWS, échec quand Kafka n'a pas tout reçu, piste d'erreur AWS, identifiants illisibles, ordre des tâches des deux DAG, règle de la tâche `fin`, `collecter()` et `imprimer()` (avec Airflow seulement) |
-| `test_graphiques.py` | 16 | Jours complets, heures de nuit, pente connue, trous, trois images créées, cas sans données, trois GIF créés, une image par heure, pause finale, aucun GIF sans animation |
+| `test_graphiques.py` | 15 | Jours complets, heures de nuit, pente connue, trois images créées, cas sans données, trois GIF créés, une image par heure, pause finale, aucun GIF sans animation |
 | `test_affichage.py` | 7 | Format des MW, barres, pointes, DataFrame vide |
 | `test_journal.py` | 4 | Fichier, niveau et message, détails de Kafka masqués, console réduite aux avertissements |
 | `test_donnees_reelles.py` | 6 | Vrai fichier figé : conformité, pas de trou, plage réaliste |
 | `test_integration.py` | 3 | Sources en direct, exclus par défaut |
-| **Total** | **198** | |
+| **Total** | **197** | |
 
 Les échantillons des tests unitaires reprennent des valeurs réelles, modifiées pour couvrir les cas limites. Le fichier `tests/donnees/demande_reelle.json` est une vraie réponse d'Hydro-Québec, figée pour que les tests restent reproductibles.
 
@@ -502,7 +502,7 @@ Les six étapes vues en classe, sur GitHub Actions :
 | 1. *Pull* | Le développeur part de la dernière version de `main` |
 | 2. *Push* | Un push ou une pull request sur `main` déclenche la chaîne |
 | 3. Serveur CI | Une machine Ubuntu de GitHub, avec un service PostgreSQL 16 jetable |
-| 4. *Build* | Installation de `requirements-dev.txt`, contrôle du code avec `flake8`, 195 tests (PostgreSQL compris ; les 3 tests d'Airflow sont sautés), construction de l'image Docker |
+| 4. *Build* | Installation de `requirements-dev.txt`, contrôle du code avec `flake8`, 194 tests (PostgreSQL compris ; les 3 tests d'Airflow sont sautés), construction de l'image Docker |
 | 5. Notification | Résumé dans l'onglet Actions ; courriel de GitHub si la chaîne échoue ; badge rouge ou vert dans le README |
 | 6. Livrable | Artefact téléchargeable : le rapport de tests (`rapport-tests.xml`) et l'exemple de tableau consolidé |
 

@@ -12,7 +12,6 @@ from src.graphiques import (
     tracer_chronologie,
     tracer_demande_temperature,
     tracer_profil_horaire,
-    trous,
 )
 
 
@@ -62,16 +61,6 @@ def test_pente_temperature_retrouve_la_pente_connue():
     nuit = heures_de_nuit(tableau())
 
     assert pente_temperature(nuit) == pytest.approx(-400)
-
-
-def test_trous_trouve_une_coupure_de_plus_d_une_heure():
-    df = pd.concat([tableau(heures=5), tableau("2026-12-12 00:00", heures=5)])
-
-    assert trous(df) == [(pd.Timestamp("2026-12-10 04:00"), pd.Timestamp("2026-12-12 00:00"))]
-
-
-def test_trous_ne_signale_rien_pour_une_serie_continue():
-    assert trous(tableau()) == []
 
 
 # --- tracés ---
