@@ -111,8 +111,9 @@ def test_chronologie_trace_meme_avec_un_trou_et_une_anomalie(tmp_path):
 
 @pytest.fixture
 def animation_courte(monkeypatch):
-    """Pas de pause finale : les tests restent rapides."""
+    """Pas de pauses : les tests restent rapides."""
     monkeypatch.setattr(graphiques, "PAUSE_FINALE_SECONDES", 0)
+    monkeypatch.setattr(graphiques, "PAUSE_INITIALE_SECONDES", 0)
 
 
 def test_generer_graphiques_cree_aussi_les_trois_animations(tmp_path, animation_courte):
@@ -125,8 +126,19 @@ def test_generer_graphiques_cree_aussi_les_trois_animations(tmp_path, animation_
 def test_le_profil_horaire_se_dessine_une_heure_par_image(tmp_path, animation_courte):
     tracer_profil_horaire(tableau(), tmp_path)
 
+    # le graphique complet d'abord, puis une image par heure
     with Image.open(tmp_path / "profil-horaire.gif") as gif:
-        assert gif.n_frames == 24
+        assert gif.n_frames == 1 + 24
+
+
+def test_la_premiere_image_du_gif_est_le_graphique_complet(tmp_path, animation_courte):
+    tracer_profil_horaire(tableau(), tmp_path)
+
+    with Image.open(tmp_path / "profil-horaire.gif") as gif:
+        gif.seek(0)
+        premiere = gif.convert("RGB").tobytes()
+        gif.seek(gif.n_frames - 1)
+        assert premiere == gif.convert("RGB").tobytes()
 
 
 def test_la_pause_finale_ajoute_des_images_identiques(tmp_path, monkeypatch):
@@ -135,13 +147,12 @@ def test_la_pause_finale_ajoute_des_images_identiques(tmp_path, monkeypatch):
 
     tracer_profil_horaire(tableau(), tmp_path)
 
-    # 24 heures, puis la dernière image répétée 2 fois ; Pillow fusionne les images identiques consécutives
+    # le graphique complet, 24 heures, puis la dernière image répétée ; Pillow fusionne les images identiques consécutives
     with Image.open(tmp_path / "profil-horaire.gif") as gif:
-        assert 24 <= gif.n_frames <= 26
+        assert 25 <= gif.n_frames <= 27
 
 
 def test_sans_animation_aucun_gif(tmp_path):
     generer_graphiques(tableau(), tmp_path, animer=False)
 
     assert list(tmp_path.glob("*.gif")) == []
-

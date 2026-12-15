@@ -64,7 +64,7 @@ Tout ce que l'énoncé du TP demande, au même endroit : la conformité de chaqu
 
 ### Livrable attendu
 
-Un tableau horaire consolidé, une ligne par heure, décrit dans le [README](../README.md#livrable) : date, demande, nombre de mesures, anomalie, température, taux d'utilisation, heure, jour et type de jour.
+Un tableau horaire consolidé, une ligne par heure, décrit dans le [README](https://github.com/ForceTranquille/observatoire-hydro-quebec#livrable) : date, demande, nombre de mesures, anomalie, température, taux d'utilisation, heure, jour et type de jour.
 
 ## 2. Workflow de la collecte
 

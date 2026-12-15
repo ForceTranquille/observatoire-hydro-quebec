@@ -1,6 +1,6 @@
 # Le cours et le TP
 
-Ce document reprend, séance par séance, les notions vues en classe dans le cours 420-C71-BB, et montre où chacune se retrouve dans le projet. Les notions marquées « à venir » sont planifiées dans la [feuille de route](../README.md#feuille-de-route).
+Ce document reprend, séance par séance, les notions vues en classe dans le cours 420-C71-BB, et montre où chacune se retrouve dans le projet. Les notions marquées « à venir » sont planifiées dans la [feuille de route](https://github.com/ForceTranquille/observatoire-hydro-quebec#feuille-de-route).
 
 | Statut | Sens |
 |---|---|
@@ -14,11 +14,11 @@ Ce document reprend, séance par séance, les notions vues en classe dans le cou
 |---|---|---|
 | Le chemin du programme : programmation Python, puis collecte programmée, puis collecte AWS | Le pipeline Python, sa collecte programmée (Planificateur de tâches puis Airflow) et l’ETL sur AWS sont en place | ✅ |
 | C71 est la mine : il extrait le minerai que C72 raffine et que C74 façonne | Le projet s'arrête au tableau consolidé, prêt pour le prétraitement et la modélisation. Aucun modèle n'est entraîné ici | ✅ |
-| Processus de développement d'un modèle : collecte, EDA, prétraitement, développement, évaluation, production | La collecte livre un DataFrame tabulaire ; le [livrable](../README.md#livrable) décrit chaque colonne pour l'étape suivante | ✅ |
+| Processus de développement d'un modèle : collecte, EDA, prétraitement, développement, évaluation, production | La collecte livre un DataFrame tabulaire ; le [livrable](https://github.com/ForceTranquille/observatoire-hydro-quebec#livrable) décrit chaque colonne pour l'étape suivante | ✅ |
 | Le DataFrame : axe 0 pour les données (lignes), axe 1 pour les descripteurs (colonnes) | Une ligne par heure (axe 0), neuf colonnes (axe 1) : la date, les descripteurs et la demande, future variable cible | ✅ |
-| Données structurées, semi-structurées et non structurées | Les deux API livrent du JSON (semi-structuré), Wikipédia du HTML (semi-structuré), et le livrable est un CSV (structuré). Voir [les sources](../README.md#les-trois-sources) | ✅ |
-| Données d'entraînement et données réelles : loi normale, valeurs aberrantes, dérive (*drift*) | Le contrôle de qualité signale les variations aberrantes au lieu de les supprimer, et la dérive est citée dans les [limites](../README.md#limites-connues) | ✅ |
-| Rôles : ingénieur de données, gouvernance, anonymisation, DPO | Le projet joue le rôle de l'ingénieur de données. Gouvernance et anonymisation sont traitées dans [Éthique et sécurité](../README.md#éthique-et-sécurité) | ✅ |
+| Données structurées, semi-structurées et non structurées | Les deux API livrent du JSON (semi-structuré), Wikipédia du HTML (semi-structuré), et le livrable est un CSV (structuré). Voir [les sources](https://github.com/ForceTranquille/observatoire-hydro-quebec#les-trois-sources) | ✅ |
+| Données d'entraînement et données réelles : loi normale, valeurs aberrantes, dérive (*drift*) | Le contrôle de qualité signale les variations aberrantes au lieu de les supprimer, et la dérive est citée dans les [limites](https://github.com/ForceTranquille/observatoire-hydro-quebec#limites-connues) | ✅ |
+| Rôles : ingénieur de données, gouvernance, anonymisation, DPO | Le projet joue le rôle de l'ingénieur de données. Gouvernance et anonymisation sont traitées dans [Éthique et sécurité](https://github.com/ForceTranquille/observatoire-hydro-quebec#éthique-et-sécurité) | ✅ |
 | Outils de collecte (SSIS, Fabric, Azure, AWS) ou programmation | Collecte programmée en Python, puis chargement sur AWS avec S3, Glue et Athena | ✅ |
 | Projet de base : `mod_main.py` et un environnement `.venv` | `mod_main.py` à la racine est le point d'entrée ; les bibliothèques sont installées dans `.venv` | ✅ |
 | PEP 8 : `snake_case` pour les variables et fonctions, `MAJUSCULES` pour les constantes, `CamelCase` pour les classes | `ajouter_taux_utilisation()`, `SEUIL_VARIATION_MW`, `ErreurCollecte`, `Centrale` | ✅ |
@@ -42,7 +42,7 @@ Ce document reprend, séance par séance, les notions vues en classe dans le cou
 | `__name__` vaut `'__main__'` quand le module est lancé directement | `mod_main.py` et plusieurs modules ont un bloc `if __name__ == "__main__":` pour être testés à la main | ✅ |
 | Consolidation : plusieurs types de sources (fichiers, JSON, BDR, NoSQL, API REST, scraping, streaming) vers un DataFrame | `fusion.py` consolide deux API et un scraping en un seul DataFrame horaire | ✅ |
 | Bases de données relationnelles (BDR) et NoSQL | `persistance.py` enregistre le tableau dans PostgreSQL (tables, clés primaires, contraintes) et dans MongoDB (documents JSON), deux serveurs lancés avec `docker-compose.yml` | ✅ |
-| Proposition de projet sur une page | Résumée dans la section [Pourquoi ce projet](../README.md#pourquoi-ce-projet) | ✅ |
+| Proposition de projet sur une page | Résumée dans la section [Pourquoi ce projet](https://github.com/ForceTranquille/observatoire-hydro-quebec#pourquoi-ce-projet) | ✅ |
 
 ## 22 octobre : séquences et collections
 
@@ -66,10 +66,10 @@ Ce document reprend, séance par séance, les notions vues en classe dans le cou
 | Notion | Dans le projet | Statut |
 |---|---|---|
 | La collecte, fondement du processus ML (C71 → C75 → C74) | Le livrable du projet est l'entrée de l'EDA et du prétraitement | ✅ |
-| Caractériser les sources, puis les données de chaque source | Tableau des [trois sources](../README.md#les-trois-sources) : méthode, fréquence, format, type de données, licence | ✅ |
+| Caractériser les sources, puis les données de chaque source | Tableau des [trois sources](https://github.com/ForceTranquille/observatoire-hydro-quebec#les-trois-sources) : méthode, fréquence, format, type de données, licence | ✅ |
 | Structure de travail : A consolidation, B orchestration, C chaîne CI | A : `fusion.py`. B : `pipeline.py` et le Planificateur de tâches, puis le DAG Airflow de `orchestration/`. C : GitHub Actions | ✅ |
-| Biais des données | Une seule ville pour la température : biais documenté dans les [limites](../README.md#limites-connues) | ✅ |
-| Fournisseur et courtier de données : pipeline, base NoSQL, puis service API pour les clients | La base MongoDB joue le rôle du stockage du courtier ; un service API pourrait la servir. Aucune donnée personnelle : rien à anonymiser avant une jointure. Voir [Éthique et sécurité](../README.md#éthique-et-sécurité) | ✅ |
+| Biais des données | Une seule ville pour la température : biais documenté dans les [limites](https://github.com/ForceTranquille/observatoire-hydro-quebec#limites-connues) | ✅ |
+| Fournisseur et courtier de données : pipeline, base NoSQL, puis service API pour les clients | La base MongoDB joue le rôle du stockage du courtier ; un service API pourrait la servir. Aucune donnée personnelle : rien à anonymiser avant une jointure. Voir [Éthique et sécurité](https://github.com/ForceTranquille/observatoire-hydro-quebec#éthique-et-sécurité) | ✅ |
 | Pipeline ETL : extraction, transformation, chargement | Le découpage même du code : `collecte/`, `transformation.py` · `qualite.py` · `fusion.py`, `stockage.py` | ✅ |
 | Sérialiser et désérialiser (SERDER) | Les objets `Centrale` sont sérialisés en JSON dans la zone brute (`vers_dict()`), puis désérialisés (`depuis_dict()`) | ✅ |
 | Organisation du projet : `mod_main.py`, le modèle (classes), les entrées-sorties (fichiers), les utilitaires | `mod_main.py` ; `modele.py` ; `stockage.py` pour lire et écrire les fichiers ; `affichage.py` pour les utilitaires. Le nom `io` n'est pas utilisé, car il masquerait le module `io` de Python | ✅ |

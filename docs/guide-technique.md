@@ -1,6 +1,6 @@
 # Guide technique
 
-Ce guide décrit le fonctionnement interne du pipeline : le format de chaque source, le rôle de chaque module et de chaque fonction, le contrôle de qualité et l'organisation des tests. Pour la présentation générale, voir le [README](../README.md). Les diagrammes UML sont réunis dans la page [Conception et diagrammes](conception.md).
+Ce guide décrit le fonctionnement interne du pipeline : le format de chaque source, le rôle de chaque module et de chaque fonction, le contrôle de qualité et l'organisation des tests. Pour la présentation générale, voir le [README](https://github.com/ForceTranquille/observatoire-hydro-quebec). Les diagrammes UML sont réunis dans la page [Conception et diagrammes](conception.md).
 
 ## 1. Vue d'ensemble
 

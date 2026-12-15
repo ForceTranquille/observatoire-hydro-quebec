@@ -5,7 +5,7 @@
 | Pour | Commencer par | Ensuite |
 |---|---|---|
 | **Correcteur du TP** | [Le TP, exigence par exigence](enonce.md) : chaque exigence et où elle se trouve | Les [livrables](#livrables), puis [le cours et le TP](cours-et-tp.md) |
-| **Recruteur ou gestionnaire** | Le [README du projet](../README.md) : la question, les résultats, les choix | La [présentation](livrables/presentation-observatoire-hydro-quebec.pdf), 15 diapositives |
+| **Recruteur ou gestionnaire** | Le [README du projet](https://github.com/ForceTranquille/observatoire-hydro-quebec) : la question, les résultats, les choix | La [présentation](livrables/presentation-observatoire-hydro-quebec.pdf), 15 diapositives |
 | **Développeur** | Le [guide technique](guide-technique.md) : chaque module et chaque fonction | La [conception](conception.md), puis le [code commenté](code-commente/README.md) |
 
 ## Les pages

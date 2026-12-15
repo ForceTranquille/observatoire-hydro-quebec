@@ -1,0 +1,40 @@
+# Site de la documentation, publié par GitHub Pages à partir du dossier docs/ de la branche main.
+# Réglage unique dans GitHub : Settings > Pages > Source : Deploy from a branch, branche main, dossier /docs.
+# GitHub construit le site à chaque push ; les pages Markdown restent lisibles telles quelles sur GitHub.
+
+title: Observatoire Hydro-Québec
+description: Documentation du pipeline de collecte de la demande d'électricité au Québec
+lang: fr-CA
+
+remote_theme: just-the-docs/just-the-docs@v0.10.1
+plugins:
+  - jekyll-remote-theme
+  - jekyll-relative-links
+  - jekyll-titles-from-headings
+  - jekyll-optional-front-matter
+  - jekyll-readme-index
+
+relative_links:
+  enabled: true
+  collections: false
+titles_from_headings:
+  enabled: true
+  strip_title: true
+
+# Les diagrammes UML des pages sont écrits en Mermaid : le thème les dessine
+mermaid:
+  version: "10.9.1"
+
+search_enabled: true
+heading_anchors: true
+color_scheme: light
+
+aux_links:
+  "Dépôt sur GitHub": https://github.com/ForceTranquille/observatoire-hydro-quebec
+aux_links_new_tab: true
+
+footer_content: "Rabi Marhoum · Cours 420-C71-BB, Collège de Bois-de-Boulogne"
+
+# Fichiers sources qui n'ont pas à être publiés comme pages
+exclude:
+  - uml/*.mmd

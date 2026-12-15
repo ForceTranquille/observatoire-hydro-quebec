@@ -330,7 +330,7 @@ Le livrable du pipeline est un tableau horaire consolidé. Un exemple réel est 
 
 ## Documentation
 
-La [page d'accueil de la documentation](docs/README.md) indique par où commencer selon ce que vous cherchez.
+La [page d'accueil de la documentation](docs/README.md) indique par où commencer selon ce que vous cherchez. La même documentation est publiée en site web, avec un menu et une recherche : [forcetranquille.github.io/observatoire-hydro-quebec](https://forcetranquille.github.io/observatoire-hydro-quebec/).
 
 | Document | Ce qu'on y trouve |
 |---|---|

@@ -1,6 +1,6 @@
 # `src/stockage.py`
 
-[← Tous les fichiers](README.md) · 1. Entrée et collecte · 62 lignes · [ouvrir le fichier](../../src/stockage.py)
+[← Tous les fichiers](README.md) · 1. Entrée et collecte · 62 lignes · [ouvrir le fichier](https://github.com/ForceTranquille/observatoire-hydro-quebec/blob/main/src/stockage.py)
 
 Le fichier est présenté dans l'ordre, une unité à la fois : imports, constantes, puis chaque fonction. Sous chaque bloc de code, l'explication de chaque ligne, repérée par son numéro dans le fichier.
 

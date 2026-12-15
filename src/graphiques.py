@@ -30,8 +30,9 @@ TROU_MINIMUM = pd.Timedelta(hours=1)
 DPI_ANIMATION = 80
 IMAGES_PAR_SECONDE = 12
 PAUSE_FINALE_SECONDES = 4  # le graphique complet reste affiché avant que l'animation recommence
+PAUSE_INITIALE_SECONDES = 1  # la première image est le graphique complet : un aperçu figé du GIF montre tout
 ETAPES_MAX = 48
-OPACITE_TRACE = 0.18  # trace pâle de la série complète, sous la courbe animée
+OPACITE_TRACE = 0.25  # trace pâle de la série complète, sous la courbe animée
 
 JOURS = ["lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche"]
 MOIS = ["janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc."]
@@ -74,8 +75,8 @@ def enregistrer(fig, dossier, nom, nb_etapes=0, dessiner_etape=None):
     """Sauvegarde la figure en PNG, puis, si une étape de dessin est fournie, en GIF animé.
 
     Le PNG garde le graphique complet, pour le rapport. Le GIF le redessine pas à pas pour le README :
-    dessiner_etape(k) n'affiche que les k premières étapes, et la dernière image reste à l'écran
-    quelques secondes avant que l'animation recommence.
+    dessiner_etape(k) n'affiche que les k premières étapes. Le GIF s'ouvre sur le graphique complet
+    (c'est l'image qu'un aperçu figé montre), le redessine pas à pas, puis le garde quelques secondes.
     """
     dossier = Path(dossier)
     dossier.mkdir(parents=True, exist_ok=True)
@@ -84,7 +85,9 @@ def enregistrer(fig, dossier, nom, nb_etapes=0, dessiner_etape=None):
     log.info("Graphique enregistré : %s", chemin.name)
 
     if dessiner_etape is not None and nb_etapes > 0:
-        images = list(range(1, nb_etapes + 1)) + [nb_etapes] * (IMAGES_PAR_SECONDE * PAUSE_FINALE_SECONDES)
+        images = ([nb_etapes] * max(1, IMAGES_PAR_SECONDE * PAUSE_INITIALE_SECONDES)
+                  + list(range(1, nb_etapes + 1))
+                  + [nb_etapes] * (IMAGES_PAR_SECONDE * PAUSE_FINALE_SECONDES))
         animation = FuncAnimation(fig, dessiner_etape, frames=images, cache_frame_data=False)
         chemin_gif = chemin.with_suffix(".gif")
         animation.save(chemin_gif, writer=PillowWriter(fps=IMAGES_PAR_SECONDE), dpi=DPI_ANIMATION)
