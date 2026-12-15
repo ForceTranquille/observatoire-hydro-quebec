@@ -1,6 +1,6 @@
 # Guide technique
 
-Ce guide décrit le fonctionnement interne du pipeline : le format de chaque source, le rôle de chaque module et de chaque fonction, le contrôle de qualité et l'organisation des tests. Pour la présentation générale, voir le [README](https://github.com/ForceTranquille/observatoire-hydro-quebec). Les diagrammes UML sont réunis dans la page [Conception et diagrammes](conception.md).
+Ce guide décrit le fonctionnement interne du pipeline : le format de chaque source, le rôle de chaque module et de chaque fonction, le contrôle de qualité et l'organisation des tests. Pour la présentation générale, voir le [README](https://github.com/ForceTranquille/observatoire-hydro-quebec). Les décisions techniques et les limites connues sont aux sections [18](#18-décisions-techniques) et [19](#19-limites-connues). Les diagrammes UML sont réunis dans la page [Conception et diagrammes](conception.md).
 
 ## 1. Vue d'ensemble
 
@@ -48,6 +48,12 @@ Tout ce qui peut changer est regroupé dans `src/config.py`. Aucune autre partie
 | `MONGODB_URI`, `MONGODB_BASE` | Lus dans `.env` | Connexion à MongoDB ; sans adresse, l'écriture NoSQL est sautée |
 
 ## 3. Extraction
+
+| Source | Méthode | Format | Fréquence | Licence |
+|---|---|---|---|---|
+| [Demande d'électricité au Québec](https://www.hydroquebec.com/documents-donnees/donnees-ouvertes/), Hydro-Québec | API REST | JSON | 15 minutes, sur 48 heures | CC BY-NC 4.0 |
+| [Open-Meteo](https://open-meteo.com/), Montréal | API REST | JSON | 1 heure | CC BY 4.0 |
+| [Centrales hydroélectriques au Québec](https://fr.wikipedia.org/wiki/Liste_des_centrales_hydro%C3%A9lectriques_au_Qu%C3%A9bec), Wikipédia | Scraping | HTML | Fixe | CC BY-SA 4.0 |
 
 Les trois modules de collecte partagent la même exception, `ErreurCollecte` (`collecte/erreurs.py`). Toutes les pannes prévues passent par `journaliser_erreur(log, message)`, du même fichier : elle écrit le message au niveau `ERROR` dans le journal du module, puis retourne l'`ErreurCollecte` que le module lève.
 
@@ -210,6 +216,17 @@ Points d'attention :
 
 **Mesures consécutives seulement.** La variation n'est calculée que si l'écart entre deux mesures est exactement de 15 minutes. Après un trou, la variation vaut `NaN` et la mesure n'est jamais signalée à tort.
 
+![Chronologie de la demande : ligne coupée aux trous de collecte, heures signalées en rouge](captures/qualite-chronologie.gif)
+
+**Le cas du 11 décembre.** À 10 h 45, la demande passe de 26 243 MW à 21 696 MW, puis reste basse. La démarche suivie, de l'observation à la décision :
+
+1. **Hypothèse** : une valeur provisoire, corrigée plus tard par Hydro-Québec.
+2. **Test** : deux collectes à 14 minutes d'intervalle donnent la même valeur. Hypothèse écartée.
+3. **Voisines** : ce n'est pas un point isolé, mais un changement de niveau soutenu.
+4. **Météo** : +1 °C, une variation normale qui n'explique rien.
+5. **Cause** : aucune panne majeure rapportée ce jour-là.
+6. **Décision** : la mesure est signalée, documentée et conservée. Sa cause reste inconnue.
+
 **Limite.** La règle détecte les ruptures, pas les niveaux anormaux qui suivent une rupture.
 
 ## 7. Consolidation
@@ -223,6 +240,20 @@ Points d'attention :
 | `ajouter_taux_utilisation(df, capacite_mw)` | Demande ÷ puissance installée × 100, à une décimale |
 
 La capacité est la somme des puissances extraites de Wikipédia : 36 778 MW pour 63 centrales, à 0,3 % du chiffre publié par Hydro-Québec dans son rapport annuel 2023.
+
+Le tableau final, une ligne par heure (exemple réel : [`docs/exemple/observatoire_exemple.csv`](exemple/observatoire_exemple.csv), 71 heures du 10 au 14 décembre 2026) :
+
+| Colonne | Type | Description | Exemple |
+|---|---|---|---|
+| `date` | date et heure | Début de l'heure, heure du Québec | `2026-12-10 07:00:00` |
+| `demande_mw` | entier | Moyenne des mesures de l'heure, en MW | `28247` |
+| `nb_mesures` | entier | Mesures de 15 minutes dans l'heure (4 si complète) | `4` |
+| `anomalie` | booléen | Au moins une mesure de l'heure a été signalée | `False` |
+| `temperature_c` | décimal | Température à Montréal, en °C | `-1.9` |
+| `taux_utilisation_pct` | décimal | Demande ÷ puissance installée, en % | `76.8` |
+| `heure` | entier | Heure de la journée, de 0 à 23 | `7` |
+| `jour_semaine` | texte | Nom du jour | `jeudi` |
+| `type_jour` | texte | `semaine` ou `fin de semaine` | `semaine` |
 
 ## 8. Pipeline et résilience
 
@@ -472,6 +503,12 @@ Les fonctions d'affichage sont dans `affichage.py` (`afficher_section()`, `affic
 
 Les échantillons des tests unitaires reprennent des valeurs réelles, modifiées pour couvrir les cas limites. Le fichier `tests/donnees/demande_reelle.json` est une vraie réponse d'Hydro-Québec, figée pour que les tests restent reproductibles.
 
+### Vérifications de bout en bout
+
+- Le profil horaire calculé par Athena, dans le nuage, est identique à celui de pandas sur le poste, à 1 MW près (arrondi).
+- Les 63 centrales scrapées totalisent 36 778 MW, contre 36 885 MW dans le rapport annuel 2023 d'Hydro-Québec : 0,3 % d'écart.
+- Le pipeline, le flux Kafka (158 messages publiés et relus), l'ETL AWS (24 lignes de résultat dans Athena) et les deux DAG Airflow ont été exécutés pour de vrai.
+
 ### Couverture
 
 `pytest -q --cov` mesure les lignes de `src/` exécutées par les tests (configuration dans `.coveragerc`). En CI, avec un vrai PostgreSQL, le total est de 88 % ; sur un poste sans PostgreSQL ni Airflow, de 86 %. Les écarts viennent surtout de `pipeline.py` (affichage de `main()`, couvert par l'exécution réelle plutôt que par des tests), de `persistance.py` (chemins qui demandent un vrai PostgreSQL) et des deux DAG, chargés seulement quand Airflow est installé. Les blocs `if __name__ == "__main__":` sont exclus de la mesure.
@@ -694,3 +731,39 @@ Les identifiants AWS sont relus à chaque exécution : après *Start Lab*, recop
 
 `tests/test_orchestration.py` teste chaque étape avec `monkeypatch`, sans Airflow. Les trois derniers tests, qui vérifient l'ordre des tâches des deux DAG, les nouveaux essais, la règle de la tâche `fin` et les fonctions `collecter()` et `imprimer()`, ne tournent que si Airflow est installé : ils sont sautés en CI et sur le poste Windows, et passent dans un environnement où Airflow 3.3.2 est installé. Les deux DAG ont aussi été exécutés de bout en bout avec `airflow dags test`.
 
+## 18. Décisions techniques
+
+| Choix | Pourquoi |
+|---|---|
+| **Une zone brute jamais modifiée** | La source ne garde que 48 heures. Les fichiers bruts permettent de bâtir l'historique, de rejouer la transformation après une correction, et servent de secours en cas de panne. |
+| **Des noms de fichiers `AAAAMMJJ_HHMM`** | L'ordre alphabétique devient l'ordre chronologique. Trouver le fichier le plus récent se fait avec un simple tri. |
+| **Une seule exception, `ErreurCollecte`** | Cinq façons d'échouer (délai, réseau, statut HTTP, JSON invalide, structure), une seule erreur à surveiller pour le pipeline. Les autres erreurs, celles du code, restent visibles. |
+| **Signaler au lieu de supprimer** | On ne sait pas si l'anomalie du 11 décembre est réelle. La supprimer serait une décision cachée ; la signaler laisse le choix à l'analyse. |
+| **Le tableau Wikipédia repéré par ses titres** | Les colonnes sont trouvées par leur nom, pas par leur position. Le scraper survit à l'ajout d'un tableau ou d'une colonne. |
+| **Fusion `inner` sur l'heure** | Seules les heures présentes des deux côtés sont gardées. Les prévisions météo et les heures sans demande sont écartées automatiquement. |
+| **Fuseau `America/Toronto` demandé à Open-Meteo** | Sans lui, les heures seraient en UTC, décalées de 5 heures, et la fusion serait fausse sans aucun message d'erreur. |
+| **CSV en `utf-8-sig`** | La marque d'ordre des octets fait qu'Excel affiche correctement les accents. |
+| **PostgreSQL et MongoDB dans Docker** | Deux vrais serveurs, lancés par un seul `docker compose up -d`, avec des volumes nommés pour garder les données. Les contraintes `CHECK` de PostgreSQL refusent une demande négative ou une heure hors de 0 à 23. |
+| **Identifiants dans un `.env` non versionné** | `config.py` et `docker-compose.yml` lisent le même fichier `.env`. Seul le modèle `.env.example`, sans vrai mot de passe, est dans le dépôt. |
+| **Kafka en plus du lot, pas à la place** | Le CSV reste produit toutes les 6 heures ; Kafka ajoute une voie en flux, découplée, pour la demande aux 15 minutes. |
+| **La date comme clé des messages** | L'offset n'est confirmé qu'après l'écriture dans MongoDB : un message relu remplace son document au lieu de le dupliquer. |
+| **Une base absente ne bloque rien** | Sans configuration, l'écriture est sautée ; en panne, elle est journalisée en `ERROR`. Le CSV reste le livrable de référence. |
+| **La date comme clé, en SQL comme en NoSQL** | Relancer le pipeline met une heure à jour au lieu de la dupliquer : la persistance est idempotente. |
+| **Un seul point d'entrée et un code de sortie** | `python mod_main.py` renvoie 0 ou 1 : le Planificateur de tâches et la chaîne CI savent si l'exécution a réussi. Aucun fichier de script à côté : tout passe par `mod_main.py` et les modules. |
+| **Airflow dans Docker, avec sa propre base** | Airflow ne tourne pas sous Windows : il vit dans un conteneur du profil `airflow`. Son historique d'exécutions va dans une base PostgreSQL séparée, pour que la base du projet ne contienne que des données d'Hydro-Québec. Le DAG est un module de `src/orchestration/`, lu par Airflow, jamais lancé à la main. |
+| **Les tâches échangent des fichiers** | Chaque tâche Airflow tourne dans son propre processus. Elles s'échangent les données par la zone brute et le CSV consolidé ; seul le chemin du CSV passe d'une tâche à l'autre. |
+| **Airflow en local plutôt qu'un service en ligne** | Les identifiants du Learner Lab AWS expirent après chaque session. La collecte reste locale et continue ; la tâche `publier_aws` publie vers le nuage quand une session est ouverte, et se met en « sautée » sinon. |
+| **Les buckets du Learner Lab, avec des dossiers `input/` et `output/`** | Le Learner Lab interdit de créer un bucket et de supprimer un objet. L'ETL écrit donc dans les deux buckets fournis, rangés par dossiers, et remplace un seul objet à chaque dépôt au lieu d'en accumuler. |
+| **Des opérateurs Bash et Python, comme en classe** | Le DAG reprend la forme vue dans le cours (`BashOperator`, `PythonOperator`, dépendances avec `>>`) plutôt que les décorateurs, plus récents mais moins explicites. |
+| **Des GIF à côté des PNG** | GitHub anime un GIF directement dans le README. Le PNG reste pour le rapport et la présentation. |
+
+## 19. Limites connues
+
+- L'historique est court. La collecte a été interrompue du 11 décembre à 11 h 30 au 13 décembre à minuit et ces données sont perdues ; c'est ce qui a mené à l'automatisation.
+- La détection repère les ruptures, pas les niveaux anormaux : après la chute du 11 décembre, les heures restées basses ne sont pas signalées.
+- La puissance installée n'est pas la puissance disponible. La capacité ne tient compte ni des groupes en entretien, ni de l'éolien, ni des centrales privées.
+- La demande d'une heure est une moyenne sur 60 minutes, alors que la température est une valeur ponctuelle au début de l'heure.
+- La température de Montréal représente tout le Québec. C'est un biais connu, à corriger avec plusieurs stations pondérées par la population.
+- Un modèle entraîné sur l'hiver verra des données d'été très différentes : l'historique devra couvrir au moins une année complète.
+- Le Learner Lab interdit de créer un bucket, de supprimer un objet et de passer le rôle `LabRole`, et ses identifiants expirent à chaque session. L'ETL AWS ne tourne donc que pendant une session ouverte.
+- Le conteneur Airflow utilise `airflow standalone`, sans écran de connexion, sur le poste seulement. En production, il faudrait séparer l'ordonnanceur et le serveur web, et activer l'authentification.
