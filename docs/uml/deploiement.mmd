@@ -10,11 +10,17 @@ flowchart LR
         SQL[("«conteneur Docker»<br/>PostgreSQL 16")]
         MDB[("«conteneur Docker»<br/>MongoDB 7")]
         KF["«conteneur Docker»<br/>Kafka + Zookeeper"]
+        AF["«conteneur Docker»<br/>Airflow 3 · DAG toutes les 6 heures"]
+        AFDB[("«conteneur Docker»<br/>PostgreSQL d'Airflow")]
         TS -- "python.exe mod_main.py" --> PY
         PY --> RAW & PROC & LOG & CAP
         PY -- ".env" --> SQL
         PY -- ".env" --> MDB
         PY -- "localhost:9092" --> KF
+        AF --> RAW & PROC
+        AF -- "psycopg · pymongo" --> SQL & MDB
+        AF -- "kafka:29092" --> KF
+        AF -- métadonnées --> AFDB
     end
     subgraph Web["«nuage» Internet"]
         HQ["hydroquebec.com<br/>HTTPS · JSON"]

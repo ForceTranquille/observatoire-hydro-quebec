@@ -116,6 +116,8 @@ classDiagram
         +collecter(nom, telecharger, prefixe, dossier) dict
         +telecharger_centrales() list
         +charger_historique_demande(dossier) DataFrame
+        +extraire() tuple
+        +transformer(meteo_brute, centrales) tuple
         +executer() tuple
         +main() int
     }
@@ -138,3 +140,31 @@ classDiagram
     scraping_centrales ..> Centrale : crée
     persistance ..> Centrale : enregistre
     pipeline ..> ErreurCollecte : rattrape
+    class etapes {
+        «module»
+        +lire_dernier_brut(prefixe, dossier) dict
+        +lire_centrales(dossier) list
+        +lire_consolide(chemin_csv) DataFrame
+        +extraire()
+        +transformer() str
+        +charger(chemin_csv)
+        +dessiner(chemin_csv) list
+        +publier_aws(chemin_csv) bool
+        +diffuser() bool
+        +consommer() bool
+    }
+    class ErreurEtape
+    Exception <|-- ErreurEtape
+    class dag_observatoire {
+        «DAG Airflow»
+        +observatoire_hydro_quebec() DAG
+        +sauter_si(rien_a_faire, raison)
+    }
+    dag_observatoire ..> etapes : une tâche par fonction
+    etapes ..> ErreurEtape : lève
+    etapes ..> pipeline : extraire · transformer
+    etapes ..> persistance : charger
+    etapes ..> etl_aws : publier_aws
+    etapes ..> producteur : diffuser
+    etapes ..> consommateur : consommer
+    etapes ..> graphiques : dessiner

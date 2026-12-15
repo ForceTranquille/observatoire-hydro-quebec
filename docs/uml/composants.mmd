@@ -9,6 +9,10 @@ flowchart TB
         RB["robots"]
         ER["erreurs<br/>ErreurCollecte"]
     end
+    subgraph orchestration["«package» orchestration"]
+        DG["dag_observatoire<br/>DAG Airflow"]
+        ET["etapes<br/>une fonction par tâche"]
+    end
     subgraph nuage["«package» nuage"]
         AW["etl_aws<br/>S3 · Glue · Athena"]
     end
@@ -43,3 +47,5 @@ flowchart TB
     AD & AM & SC --> ER
     AD & AM & SC & RB & QA & JO & GR & PE & PR & CO & AW --> CF
     P --> CF
+    DG --> ET
+    ET --> P & PR & CO & PE & AW & GR

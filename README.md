@@ -10,18 +10,19 @@ La demande d'Hydro-Québec aux 15 minutes, la température heure par heure et la
 [![Python 3.11+](https://img.shields.io/badge/Python-3.11%2B-3776AB?logo=python&logoColor=white)](https://www.python.org)
 [![pandas 3](https://img.shields.io/badge/pandas-3-150458?logo=pandas&logoColor=white)](https://pandas.pydata.org)
 [![Beautiful Soup](https://img.shields.io/badge/scraping-Beautiful_Soup-4B8BBE)](https://www.crummy.com/software/BeautifulSoup/)
-[![Tests](https://img.shields.io/badge/tests-168-2EA44F?logo=pytest&logoColor=white)](#qualité)
+[![Tests](https://img.shields.io/badge/tests-190-2EA44F?logo=pytest&logoColor=white)](#qualité)
 [![Sources](https://img.shields.io/badge/sources-3_ouvertes-0B3D6B)](#les-trois-sources)
 [![SQL](https://img.shields.io/badge/SQL-PostgreSQL_16-4169E1?logo=postgresql&logoColor=white)](docs/guide-technique.md#9-persistance-sql-et-nosql)
 [![NoSQL](https://img.shields.io/badge/NoSQL-MongoDB_7-47A248?logo=mongodb&logoColor=white)](docs/guide-technique.md#9-persistance-sql-et-nosql)
 [![Kafka](https://img.shields.io/badge/flux-Kafka-231F20?logo=apachekafka&logoColor=white)](docs/guide-technique.md#10-collecte-en-flux-avec-kafka)
 [![Docker](https://img.shields.io/badge/Docker-Compose-2496ED?logo=docker&logoColor=white)](docker-compose.yml)
 [![AWS](https://img.shields.io/badge/AWS-S3_·_Glue_·_Athena-FF9900?logo=amazonwebservices&logoColor=white)](docs/guide-technique.md#15-etl-sur-aws)
+[![Airflow](https://img.shields.io/badge/orchestration-Airflow_3-017CEE?logo=apacheairflow&logoColor=white)](docs/guide-technique.md#17-orchestration-avec-airflow)
 [![UML](https://img.shields.io/badge/conception-6_diagrammes_UML-6A4CE2)](docs/conception.md)
 
-![Profil horaire de la demande d'électricité au Québec, une courbe par jour complet : deux pointes par jour](docs/captures/profil-horaire.png)
+![Profil horaire de la demande d'électricité au Québec, une courbe par jour complet : deux pointes par jour](docs/captures/profil-horaire.gif)
 
-<sub>Graphique redessiné automatiquement à chaque collecte, à partir des vraies données d'Hydro-Québec.</sub>
+<sub>Animation redessinée automatiquement à chaque collecte, à partir des vraies données d'Hydro-Québec : les courbes se tracent heure par heure.</sub>
 
 </div>
 
@@ -83,9 +84,10 @@ Le processus a été décrit avant d'écrire le code, comme le demande l'énonc�
 | **ETL sur AWS** | Dépose le tableau dans S3, le fait cataloguer par un crawler Glue, l'interroge avec Athena et publie le résultat dans un second bucket S3. |
 | **Collecte en flux** | Publie chaque mesure de demande dans un sujet Kafka ; un consommateur indépendant la lit et la range dans MongoDB, sans perte ni doublon. |
 | **Persistance SQL et NoSQL** | Enregistre le tableau et les centrales dans PostgreSQL (tables typées, contraintes) et dans MongoDB (documents JSON), deux serveurs lancés dans Docker, sans jamais dupliquer une heure. |
-| **Graphiques** | Redessine les trois graphiques du README à partir du dernier tableau. Une erreur de tracé ne fait jamais échouer la collecte. |
+| **Graphiques** | Redessine les trois graphiques du README à partir du dernier tableau, en image fixe (PNG) et en animation (GIF) où les courbes se tracent pas à pas. Une erreur de tracé ne fait jamais échouer la collecte. |
 | **Résilience** | Si une source ne répond pas, le pipeline se rabat sur son dernier fichier brut et continue. |
 | **Automatisation** | Une seule commande, un code de sortie, un journal, et une exécution planifiée toutes les 6 heures. |
+| **Orchestration avec Airflow** | Un DAG de sept tâches (extraire, transformer, charger, dessiner, publier sur AWS, diffuser et consommer le flux Kafka) planifié toutes les 6 heures, avec nouvel essai automatique et suivi dans l'interface web d'Airflow. |
 
 ## Premiers résultats
 
@@ -96,7 +98,7 @@ Sur les données collectées du 10 au 14 décembre 2026 :
 - **Le dimanche, la pointe du matin est plus faible et plus tardive** : 26 100 MW à 8 h, contre plus de 28 200 MW en semaine.
 - **La température pèse sur le niveau de la demande.** La nuit, quand les habitudes de vie jouent peu, chaque degré de plus fait baisser la demande d'environ **470 MW**.
 
-![Demande de nuit selon la température à Montréal, avec la droite de tendance](docs/captures/demande-temperature.png)
+![Demande de nuit selon la température à Montréal, avec la droite de tendance](docs/captures/demande-temperature.gif)
 
 La réponse à la question de recherche est donc double : **les habitudes de vie fixent l'heure des pointes, et la température fixe leur niveau.**
 
@@ -133,6 +135,7 @@ Un découpage ETL strict : chaque module a une seule responsabilité. La collect
 | **Flux** | `flux/producteur.py`, `flux/consommateur.py` | Producteur et consommateur Kafka, découplés par un sujet. |
 | **Persistance** | `persistance.py` | PostgreSQL et MongoDB, écritures idempotentes. |
 | **Modèle** | `modele.py` | La classe `Centrale`, un `NamedTuple` sérialisé en JSON et désérialisé à la lecture. |
+| **DAG Airflow** | `orchestration/etapes.py`, `orchestration/dag_observatoire.py` | Les étapes du pipeline en tâches indépendantes, qui se passent les données par les fichiers. |
 | **Orchestration** | `mod_main.py`, `pipeline.py`, `journal.py`, `config.py`, `affichage.py`, `graphiques.py` | Point d'entrée unique, journal, paramètres, résumé et graphiques. |
 
 ```
@@ -147,6 +150,7 @@ observatoire-hydro-quebec/
 │   ├── persistance.py       Base SQL (PostgreSQL) et base NoSQL (MongoDB)
 │   ├── flux/                Producteur et consommateur Kafka
 │   ├── etl_aws.py           S3, crawler Glue, Athena
+│   ├── orchestration/       Étapes et DAG Airflow
 │   ├── graphiques.py        Graphiques redessinés à chaque collecte
 │   ├── pipeline.py          Point d'entrée unique
 │   └── config.py            URL, paramètres, chemins, seuil
@@ -154,7 +158,7 @@ observatoire-hydro-quebec/
 ├── docs/                    Guide technique, conception UML, lien avec le cours, captures, exemple
 ├── .github/workflows/ci.yml Chaîne d'intégration continue en six étapes
 ├── Dockerfile               Image du pipeline
-├── docker-compose.yml       PostgreSQL, MongoDB, Zookeeper, Kafka et le pipeline
+├── docker-compose.yml       PostgreSQL, MongoDB, Zookeeper, Kafka, le pipeline et Airflow
 ├── .env.example             Modèle de configuration, sans vrai mot de passe
 └── mod_main.py              Point d'entrée unique, aussi lancé par le Planificateur de tâches
 ```
@@ -163,7 +167,7 @@ observatoire-hydro-quebec/
 
 Le 11 décembre à 10 h 45, la demande passe de 26 243 MW à 21 696 MW, soit **−4 547 MW en 15 minutes**, puis reste basse. Cette chute a servi de cas réel pour construire le contrôle de qualité.
 
-![Chronologie de la demande : trous de collecte en gris, heures signalées en rouge](docs/captures/qualite-chronologie.png)
+![Chronologie de la demande : trous de collecte en gris, heures signalées en rouge](docs/captures/qualite-chronologie.gif)
 
 La démarche suivie, de l'observation à la décision :
 
@@ -226,6 +230,8 @@ La conception est documentée par six diagrammes UML, réunis avec leurs explica
 | **Une base absente ne bloque rien** | Sans configuration, l'écriture est sautée ; en panne, elle est journalisée en `ERROR`. Le CSV reste le livrable de référence. |
 | **La date comme clé, en SQL comme en NoSQL** | Relancer le pipeline met une heure à jour au lieu de la dupliquer : la persistance est idempotente. |
 | **Un seul point d'entrée et un code de sortie** | `python mod_main.py` renvoie 0 ou 1 : le Planificateur de tâches, et plus tard une chaîne CI, savent si l'exécution a réussi. |
+| **Airflow dans Docker, avec sa propre base** | Airflow ne tourne pas sous Windows : il vit dans un conteneur du profil `airflow`. Son historique d'exécutions va dans une base PostgreSQL séparée, pour que la base du projet ne contienne que des données d'Hydro-Québec. Le DAG est un module de `src/orchestration/`, lu par Airflow, jamais lancé à la main. |
+| **Des tâches qui se passent des fichiers, pas des tableaux** | Chaque tâche Airflow tourne dans son propre processus. Elles s'échangent les données par la zone brute et le CSV consolidé ; seul le chemin du CSV passe d'une tâche à l'autre. |
 | **Le Planificateur de tâches Windows plutôt qu'un service en ligne** | Les identifiants du Learner Lab AWS expirent après chaque session. La collecte reste locale et continue ; la publication vers le nuage se fait pendant les sessions, avec `python mod_main.py aws`. |
 
 ## Éthique et sécurité
@@ -244,16 +250,16 @@ La conception est documentée par six diagrammes UML, réunis avec leurs explica
 
 | | |
 |---|---|
-| **Tests unitaires** | 159 tests `pytest`, un fichier par module. Les réponses HTTP sont simulées avec `monkeypatch`, MongoDB avec `mongomock`, AWS avec `moto`, Kafka avec de faux producteurs et consommateurs. Les tests PostgreSQL utilisent le vrai serveur de Docker, dans un schéma temporaire supprimé après chaque test. |
+| **Tests unitaires** | 181 tests `pytest`, un fichier par module. Les réponses HTTP sont simulées avec `monkeypatch`, MongoDB avec `mongomock`, AWS avec `moto`, Kafka avec de faux producteurs et consommateurs. Les tests PostgreSQL utilisent le vrai serveur de Docker, dans un schéma temporaire supprimé après chaque test. |
 | **Données réelles figées** | 6 tests sur une vraie réponse d'Hydro-Québec, versionnée dans `tests/donnees/` pour rester reproductible. |
-| **Intégration continue** | À chaque push : `flake8`, les 165 tests contre un vrai PostgreSQL et la construction de l'image Docker, sur GitHub Actions. Le rapport de tests est publié comme livrable. |
+| **Intégration continue** | À chaque push : `flake8`, les 187 tests contre un vrai PostgreSQL et la construction de l'image Docker, sur GitHub Actions. Le rapport de tests est publié comme livrable. |
 | **Intégration** | 3 tests sur les sources en direct, marqués `integration` et exclus par défaut. |
 | **Cas réels** | Chaque difficulté observée a son test : l'espace insécable de Wikipédia, la chute du 11 décembre, le trou de 36 heures, une source en panne avec et sans fichier de secours, un graphique qui plante. |
 | **Résilience** | Code de sortie 0 ou 1, journal à quatre niveaux, repli sur le dernier fichier brut quand une source ne répond pas. |
 
 ```powershell
 pip install -r requirements-dev.txt               # outils de test
-pytest -q                                        # 165 tests, sans Internet (6 demandent PostgreSQL)
+pytest -q                                        # 187 tests, sans Internet (6 demandent PostgreSQL, 1 demande Airflow)
 pytest -q -m integration                         # 3 tests, sources en direct
 ```
 
@@ -281,6 +287,7 @@ python mod_main.py               # pipeline complet, publie aussi la demande dan
 python mod_main.py consommer     # lit le flux Kafka et le range dans MongoDB
 docker compose run --rm pipeline # ou : le pipeline entier dans un conteneur
 python mod_main.py aws           # ETL sur AWS (session Learner Lab ouverte)
+docker compose --profile airflow up -d   # Airflow : interface sur http://localhost:8080
 ```
 
 Sans Docker, le pipeline tourne quand même : il écrit le CSV et signale dans le journal que les bases sont sautées.
@@ -345,10 +352,10 @@ Le livrable du pipeline est un tableau horaire consolidé. Un exemple réel est 
 - [x] Collecte en flux avec Kafka : producteur, sujet, consommateur
 - [x] Image Docker du pipeline et chaîne CI en six étapes avec GitHub Actions
 - [x] ETL sur AWS : S3 en entrée, crawler Glue, requête Athena, S3 en sortie
-- [x] 168 tests sur trois niveaux, conception UML
+- [x] 190 tests sur trois niveaux, conception UML
 - [x] Documents de l'énoncé : workflow, besoins en données, approche 2, éthique
 - [x] Pauses aléatoires de 13, 15 ou 18 s entre deux requêtes vers le même site
-- [ ] Orchestration avec Airflow
+- [x] Orchestration avec Airflow : DAG de sept tâches, planifié toutes les 6 heures
 - [ ] Modèle de prévision de la demande (cours suivant)
 
 ## Auteur

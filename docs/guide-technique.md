@@ -364,16 +364,29 @@ Le producteur et le consommateur reçoivent leurs objets Kafka en paramètre : l
 
 `src/graphiques.py`
 
-Après la sauvegarde du CSV, `main()` redessine les trois graphiques de la documentation dans `docs/captures/`. Les noms de fichiers ne changent pas : le README affiche donc toujours la dernière version.
+Après la sauvegarde du CSV, `main()` redessine les trois graphiques de la documentation dans `docs/captures/`, chacun en deux versions : une image fixe (PNG), pour le rapport et la présentation, et une animation (GIF), affichée dans le README, où la courbe se trace pas à pas. Les noms de fichiers ne changent pas : le README affiche donc toujours la dernière version.
 
 | Fonction | Rôle |
 |---|---|
 | `tracer_profil_horaire(df, dossier)` | Une courbe par jour complet (24 heures), les quatre derniers au maximum |
 | `tracer_demande_temperature(df, dossier)` | Heures de 0 h à 4 h sans anomalie, avec la droite de tendance et sa pente en MW par degré |
 | `tracer_chronologie(df, dossier)` | Toute la série : la ligne est coupée à chaque trou, le trou est grisé et les heures signalées sont en rouge |
-| `generer_graphiques(df, dossier)` | Appelle les trois et retourne la liste des fichiers créés |
+| `enregistrer(fig, dossier, nom, nb_etapes, dessiner_etape)` | Sauvegarde le PNG, puis, si une fonction d'étape est fournie, le GIF animé avec `FuncAnimation` et `PillowWriter` |
+| `generer_graphiques(df, dossier, animer=True)` | Appelle les trois et retourne la liste des PNG créés ; `animer=False` saute les GIF (tests rapides) |
 
 Un graphique sans assez de données n'est pas tracé : un `WARNING` l'explique dans le journal, et l'ancienne image reste en place. Il faut au moins un jour complet pour le profil, et trois heures de nuit avec deux températures différentes pour la tendance.
+
+### Les animations
+
+Chaque fonction de tracé dessine d'abord le graphique complet, l'enregistre en PNG, puis définit une petite fonction `dessiner_etape(k)` qui n'affiche que les `k` premières étapes. `FuncAnimation` l'appelle pour chaque image du GIF :
+
+| Graphique | Une étape | Nombre d'étapes |
+|---|---|---|
+| Profil horaire | Une heure de plus, pour tous les jours en même temps | 24 |
+| Demande et température | Une heure de nuit de plus, dans l'ordre du temps ; la droite de tendance apparaît à la fin | Nombre d'heures de nuit |
+| Chronologie | La courbe avance dans le temps ; une heure signalée s'allume en rouge quand la courbe l'atteint | 48 au plus |
+
+L'animation tourne à 12 images par seconde, puis la dernière image reste 4 secondes à l'écran avant que l'animation recommence (`PAUSE_FINALE_SECONDES`). Pillow fusionne ces images identiques en une seule, de 4 secondes. Les GIF sont rendus à 80 ppp (800 × 416 pixels) et pèsent de 30 à 300 Ko, assez légers pour GitHub. Leur calcul ajoute une vingtaine de secondes au pipeline.
 
 Les graphiques sont un bonus. Si l'un d'eux plante, `main()` journalise l'erreur en `ERROR` et retourne quand même 0 : le CSV est déjà sauvegardé, et la collecte est réussie. C'est le seul endroit où toutes les exceptions sont rattrapées, et c'est voulu.
 
@@ -423,12 +436,13 @@ Les créneaux vides d'Hydro-Québec sont un comportement normal de la source : i
 | `test_pipeline.py` | 7 | Fichier de secours, absence de secours, codes de sortie, graphiques en panne, sérialisation des centrales |
 | `test_flux.py` | 15 | Messages et clés, confirmation, Kafka absent ou en panne, rangement dans MongoDB, relecture sans doublon, offsets, commandes de `mod_main.py`, dont `aws` |
 | `test_etl_aws.py` | 17 | Buckets existants ou créés, dépôt sans BOM et remplacé, crawler prêt, en échec ou trop lent, requête Athena réussie ou refusée, chaîne complète, identifiants absents, piste selon l'erreur |
-| `test_graphiques.py` | 12 | Jours complets, heures de nuit, pente connue, trous, trois images créées, cas sans données |
+| `test_orchestration.py` | 18 | Lecture des zones de fichiers, chemin du CSV en texte pour le XCom, tâches sautées sans Kafka ou sans AWS, échec quand Kafka n'a pas tout reçu, piste d'erreur AWS, ordre des sept tâches du DAG (avec Airflow seulement) |
+| `test_graphiques.py` | 16 | Jours complets, heures de nuit, pente connue, trous, trois images créées, cas sans données, trois GIF créés, une image par heure, pause finale, aucun GIF sans animation |
 | `test_affichage.py` | 7 | Format des MW, barres, pointes, DataFrame vide |
 | `test_journal.py` | 3 | Fichier, niveau et message, détails de Kafka masqués |
 | `test_donnees_reelles.py` | 6 | Vrai fichier figé : conformité, pas de trou, plage réaliste |
 | `test_integration.py` | 3 | Sources en direct, exclus par défaut |
-| **Total** | **168** | |
+| **Total** | **190** | |
 
 Les échantillons des tests unitaires reprennent des valeurs réelles, modifiées pour couvrir les cas limites. Le fichier `tests/donnees/demande_reelle.json` est une vraie réponse d'Hydro-Québec, figée pour que les tests restent reproductibles.
 
@@ -528,6 +542,8 @@ Les tests utilisent `moto`, une imitation d'AWS en mémoire, pour S3 et le catal
 | Lire le flux Kafka et le ranger dans MongoDB | `python mod_main.py consommer` |
 | Lancer le pipeline dans un conteneur | `docker compose run --rm pipeline` |
 | Lancer l'ETL sur AWS (session Learner Lab ouverte) | `python mod_main.py aws` |
+| Démarrer Airflow (interface sur http://localhost:8080) | `docker compose --profile airflow up -d` |
+| Arrêter Airflow | `docker compose --profile airflow down` |
 | Installer les outils de test | `pip install -r requirements-dev.txt` |
 | Interroger la base SQL | `python -m src.persistance` |
 | Redessiner les graphiques seulement | `python -m src.graphiques` |
@@ -539,3 +555,89 @@ Les tests utilisent `moto`, une imitation d'AWS en mémoire, pour S3 et le catal
 | Supprimer la tâche | `schtasks /Delete /TN "Observatoire HQ - Collecte" /F` |
 
 Les modules gardent un bloc de test manuel, pratique pour le débogage : `python -m src.collecte.api_demande`, `python -m src.collecte.scraping_centrales`, `python -m src.qualite`.
+
+## 17. Orchestration avec Airflow
+
+Le Planificateur de tâches lance le pipeline d'un seul bloc : s'il échoue, on sait seulement qu'il a échoué. Airflow découpe le même pipeline en tâches, les enchaîne dans un **DAG** (un graphe orienté sans cycle), réessaie une tâche en échec et montre l'état de chacune dans une interface web.
+
+### Le DAG — `orchestration/dag_observatoire.py`
+
+```
+extraire ──► transformer ──► charger
+   │             ├─────────► dessiner
+   │             └─────────► publier_aws
+   └──► diffuser ──► consommer
+```
+
+| Tâche | Étape ETL | Ce qu'elle fait | Sautée si |
+|---|---|---|---|
+| `extraire` | Extraction | Collecte les trois sources et sauvegarde le brut daté dans `data/raw` | jamais |
+| `transformer` | Transformation | Qualité, consolidation, enrichissement ; écrit le CSV et transmet son chemin | jamais |
+| `charger` | Chargement | Écrit le tableau et les centrales dans PostgreSQL (psycopg) et MongoDB (pymongo) | — |
+| `dessiner` | Chargement | Redessine les trois graphiques de la documentation | — |
+| `publier_aws` | Chargement | S3, crawler Glue, Athena, S3 | aucun identifiant AWS |
+| `diffuser` | Flux | Publie les mesures du dernier brut dans Kafka | Kafka non configuré |
+| `consommer` | Flux | Range les messages Kafka non lus dans MongoDB | Kafka non configuré |
+
+Le DAG tourne toutes les 6 heures (`0 */6 * * *`), à l'heure du Québec. `catchup=False` évite de rattraper toutes les exécutions manquées depuis la date de départ, et `max_active_runs=1` empêche deux collectes d'écrire les mêmes fichiers en même temps. Chaque tâche a droit à deux nouveaux essais, à 5 minutes d'intervalle, sauf `publier_aws` : un jeton Learner Lab expiré ne se répare pas tout seul.
+
+### Les étapes — `orchestration/etapes.py`
+
+Ce module ne dépend pas d'Airflow : ce sont des fonctions Python ordinaires, testées par `pytest` comme le reste du projet. Le DAG ne fait que les appeler.
+
+| Fonction | Rôle |
+|---|---|
+| `lire_dernier_brut(prefixe)` | Relit le fichier brut le plus récent d'une source ; lève `ErreurEtape` s'il n'y en a aucun |
+| `lire_centrales()` | Désérialise les centrales du dernier brut en objets `Centrale` |
+| `lire_consolide(chemin_csv)` | Relit le CSV consolidé, avec la colonne `date` au bon type |
+| `extraire()`, `transformer()`, `charger(chemin_csv)`, `dessiner(chemin_csv)`, `publier_aws(chemin_csv)`, `diffuser()`, `consommer()` | Une fonction par tâche |
+
+Deux conventions relient les étapes à Airflow :
+
+- **Une étape qui échoue lève une exception.** La tâche passe au rouge, Airflow la réessaie, et l'erreur est dans le journal de la tâche.
+- **Une étape qui n'a rien à faire retourne `False`.** Le DAG la marque « sautée » (`AirflowSkipException`) : sans Kafka, `diffuser` et `consommer` sont sautées, pas en échec.
+
+### Des fichiers entre les tâches, pas des tableaux
+
+Chaque tâche tourne dans son propre processus. Les tâches ne partagent donc rien en mémoire : elles se passent les données par la zone brute (`data/raw`) et par le CSV consolidé (`data/processed`). Entre `transformer` et les trois tâches suivantes, Airflow ne transmet que le **chemin** du CSV, un texte court rangé dans sa base (un *XCom*). Un tableau de plusieurs milliers de lignes n'a pas sa place dans un XCom.
+
+Pour la même raison, `pipeline.py` a été découpé en deux fonctions, `extraire()` et `transformer()`, utilisées à la fois par `python mod_main.py` et par le DAG : le code n'existe qu'une fois.
+
+### Les bases de données, toujours par Python
+
+Airflow ne remplace pas le code de persistance : la tâche `charger` appelle `persister()` de `persistance.py`, qui écrit dans PostgreSQL avec **psycopg** et dans MongoDB avec **pymongo**, exactement comme le pipeline en ligne de commande. La tâche `consommer` utilise aussi pymongo, par `flux/consommateur.py`.
+
+Airflow a besoin de sa propre base pour se souvenir des exécutions et de l'état des tâches. Elle tourne dans un conteneur PostgreSQL séparé, `airflow-postgres` : la base du projet ne contient que des données d'Hydro-Québec, et on peut effacer l'historique d'Airflow sans toucher aux données.
+
+### Le conteneur — profil `airflow` de `docker-compose.yml`
+
+| Réglage | Valeur | Pourquoi |
+|---|---|---|
+| Image | `apache/airflow:3.3.2-python3.11` plus `requirements.txt` | Construite par Compose (`dockerfile_inline`), sans fichier Dockerfile de plus. Les versions sont bloquées par le fichier de contraintes d'Airflow, pour ne rien casser |
+| Commande | `standalone` | Lance dans un seul conteneur l'interface web, l'ordonnanceur, le lecteur de DAG et le déclencheur |
+| `AIRFLOW__CORE__DAGS_FOLDER` | `src/orchestration` | Airflow lit le DAG directement dans le code du projet, monté en lecture seule |
+| `AIRFLOW__CORE__EXECUTOR` | `LocalExecutor` | Les tâches indépendantes (`charger`, `dessiner`, `publier_aws`) tournent en parallèle |
+| `AIRFLOW__DATABASE__SQL_ALCHEMY_CONN` | `airflow-postgres` | Base de métadonnées séparée ; le mot de passe est celui de `POSTGRES_PASSWORD`, qui ne doit donc pas contenir `@`, `:` ni `/` |
+| `AIRFLOW__CORE__SIMPLE_AUTH_MANAGER_ALL_ADMINS` | `True` | Pas d'écran de connexion sur le poste de développement ; l'interface n'écoute que sur `127.0.0.1` |
+| Volumes | `data`, `logs`, `docs/captures`, `~/.aws` | Les mêmes dossiers que le pipeline local ; les identifiants AWS en lecture seule |
+
+Les modules du projet sont importés dans les tâches, pas en haut du fichier du DAG : Airflow relit ce fichier toutes les 30 secondes environ, et charger pandas, Kafka et boto3 à chaque lecture ralentirait l'ordonnanceur.
+
+### Essayer
+
+```powershell
+docker compose --profile airflow up -d --build   # premier lancement : construit l'image (quelques minutes)
+docker compose logs -f airflow                   # attendre « Airflow is ready »
+```
+
+1. Ouvrir http://localhost:8080 : le DAG `observatoire_hydro_quebec` apparaît, en pause.
+2. L'activer avec l'interrupteur, puis le lancer avec le bouton ▶ (*Trigger*).
+3. La vue *Graph* montre les sept tâches qui passent au vert l'une après l'autre ; `publier_aws` reste rose (sautée) sans session Learner Lab.
+4. Un clic sur une tâche, puis *Logs*, affiche le même journal que `python mod_main.py`.
+
+Les identifiants AWS sont relus à chaque exécution : après *Start Lab*, recopier les identifiants dans `~/.aws/credentials`, et la tâche `publier_aws` les verra au prochain lancement, sans redémarrer Airflow.
+
+### Tests
+
+`tests/test_orchestration.py` teste chaque étape avec `monkeypatch`, sans Airflow. Le dernier test, qui vérifie l'ordre des tâches et les nouveaux essais, ne tourne que si Airflow est installé : il est sauté en CI et sur le poste Windows, et passe dans un environnement où Airflow 3.3.2 est installé. Le DAG complet a aussi été exécuté de bout en bout avec `airflow dags test`.
+

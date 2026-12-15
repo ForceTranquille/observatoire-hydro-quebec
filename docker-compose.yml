@@ -1,4 +1,4 @@
-# Les serveurs du projet : bases de données (PostgreSQL, MongoDB) et collecte en flux (Zookeeper, Kafka).
+# Les serveurs du projet : bases de données (PostgreSQL, MongoDB), collecte en flux (Zookeeper, Kafka) et orchestration (Airflow, profil « airflow »).
 # Démarrer : docker compose up -d    Arrêter : docker compose down
 # Les identifiants viennent du fichier .env (copie de .env.example, jamais versionné).
 
@@ -96,7 +96,81 @@ services:
       kafka:
         condition: service_healthy
 
+  # Base de métadonnées d'Airflow : historique des exécutions et état des tâches.
+  # Elle reste séparée de la base du projet, qui ne contient que des données d'Hydro-Québec.
+  airflow-postgres:
+    image: postgres:16.6-alpine
+    container_name: observatoire-airflow-postgres
+    profiles: ["airflow"]
+    environment:
+      POSTGRES_DB: airflow
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    volumes:
+      - donnees-airflow:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d airflow"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+  # Airflow orchestre le pipeline : le DAG est dans src/orchestration/dag_observatoire.py.
+  # Démarrer : docker compose --profile airflow up -d    Interface : http://localhost:8080
+  # L'image part de celle d'Airflow et y ajoute les bibliothèques du projet, sans fichier Dockerfile de plus.
+  airflow:
+    build:
+      context: .
+      dockerfile_inline: |
+        FROM apache/airflow:3.3.2-python3.11
+        USER root
+        RUN apt-get update && apt-get install -y --no-install-recommends tzdata && rm -rf /var/lib/apt/lists/*
+        USER airflow
+        COPY requirements.txt /tmp/requirements.txt
+        RUN pip install --no-cache-dir "apache-airflow==3.3.2" -r /tmp/requirements.txt \
+            -c https://raw.githubusercontent.com/apache/airflow/constraints-3.3.2/constraints-3.11.txt
+    image: observatoire-hydro-quebec-airflow:3.3.2
+    container_name: observatoire-airflow
+    profiles: ["airflow"]
+    command: standalone
+    env_file: .env
+    environment:
+      # Les services du projet, joints par leur nom comme pour le conteneur pipeline
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: 5432
+      MONGODB_URI: mongodb://${MONGO_UTILISATEUR}:${MONGO_MOT_DE_PASSE}@mongodb:27017/
+      KAFKA_SERVEURS: kafka:29092
+      TZ: America/Toronto
+      PYTHONPATH: /opt/airflow/projet
+      # Airflow lit ses réglages dans les variables AIRFLOW__SECTION__CLE
+      AIRFLOW__CORE__DAGS_FOLDER: /opt/airflow/projet/src/orchestration
+      AIRFLOW__CORE__LOAD_EXAMPLES: "False"
+      AIRFLOW__CORE__DEFAULT_TIMEZONE: America/Toronto
+      AIRFLOW__CORE__EXECUTOR: LocalExecutor
+      AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://${POSTGRES_USER}:${POSTGRES_PASSWORD}@airflow-postgres:5432/airflow
+      # Poste de développement : pas d'écran de connexion. L'interface n'écoute que sur 127.0.0.1
+      AIRFLOW__CORE__SIMPLE_AUTH_MANAGER_ALL_ADMINS: "True"
+    ports:
+      - "127.0.0.1:8080:8080"
+    volumes:
+      - ./src:/opt/airflow/projet/src:ro
+      - ./data:/opt/airflow/projet/data
+      - ./logs:/opt/airflow/projet/logs
+      - ./docs/captures:/opt/airflow/projet/docs/captures
+      # Identifiants du Learner Lab, en lecture seule ; sans eux, la tâche publier_aws est sautée
+      - ~/.aws:/home/airflow/.aws:ro
+    depends_on:
+      airflow-postgres:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+      mongodb:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+
 # Volumes nommés : les données survivent à un docker compose down
 volumes:
   donnees-postgres:
   donnees-mongodb:
+  donnees-airflow:

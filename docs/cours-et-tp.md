@@ -12,7 +12,7 @@ Ce document reprend, séance par séance, les notions vues en classe dans le cou
 
 | Notion | Dans le projet | Statut |
 |---|---|---|
-| Le chemin du programme : programmation Python, puis collecte programmée, puis collecte AWS | Le pipeline Python est terminé ; le chargement AWS est la prochaine grande étape | ✅ 🔜 |
+| Le chemin du programme : programmation Python, puis collecte programmée, puis collecte AWS | Le pipeline Python, sa collecte programmée (Planificateur de tâches puis Airflow) et l’ETL sur AWS sont en place | ✅ |
 | C71 est la mine : il extrait le minerai que C72 raffine et que C74 façonne | Le projet s'arrête au tableau consolidé, prêt pour le prétraitement et la modélisation. Aucun modèle n'est entraîné ici | ✅ |
 | Processus de développement d'un modèle : collecte, EDA, prétraitement, développement, évaluation, production | La collecte livre un DataFrame tabulaire ; le [livrable](../README.md#livrable) décrit chaque colonne pour l'étape suivante | ✅ |
 | Le DataFrame : axe 0 pour les données (lignes), axe 1 pour les descripteurs (colonnes) | Une ligne par heure (axe 0), neuf colonnes (axe 1) : la date, les descripteurs et la demande, future variable cible | ✅ |
@@ -67,7 +67,7 @@ Ce document reprend, séance par séance, les notions vues en classe dans le cou
 |---|---|---|
 | La collecte, fondement du processus ML (C71 → C75 → C74) | Le livrable du projet est l'entrée de l'EDA et du prétraitement | ✅ |
 | Caractériser les sources, puis les données de chaque source | Tableau des [trois sources](../README.md#les-trois-sources) : méthode, fréquence, format, type de données, licence | ✅ |
-| Structure de travail : A consolidation, B orchestration, C chaîne CI | A : `fusion.py`. B : `pipeline.py` et le Planificateur de tâches, puis Airflow. C : GitHub Actions | ✅ 🔜 |
+| Structure de travail : A consolidation, B orchestration, C chaîne CI | A : `fusion.py`. B : `pipeline.py` et le Planificateur de tâches, puis le DAG Airflow de `orchestration/`. C : GitHub Actions | ✅ |
 | Biais des données | Une seule ville pour la température : biais documenté dans les [limites](../README.md#limites-connues) | ✅ |
 | Fournisseur et courtier de données : pipeline, base NoSQL, puis service API pour les clients | La base MongoDB joue le rôle du stockage du courtier ; un service API pourrait la servir. Aucune donnée personnelle : rien à anonymiser avant une jointure. Voir [Éthique et sécurité](../README.md#éthique-et-sécurité) | ✅ |
 | Pipeline ETL : extraction, transformation, chargement | Le découpage même du code : `collecte/`, `transformation.py` · `qualite.py` · `fusion.py`, `stockage.py` | ✅ |
@@ -112,6 +112,6 @@ Ce document reprend, séance par séance, les notions vues en classe dans le cou
 | Notion | Dans le projet | Statut |
 |---|---|---|
 | Git et GitHub : dépôt local, *commit*, *push*, branche `main` | Le projet est versionné sur GitHub depuis sa première ligne | ✅ |
-| Chaîne CI en six étapes : *pull*, *push*, serveur CI, *build*, notification, livrable | `.github/workflows/ci.yml` : `flake8`, 146 tests contre un PostgreSQL jetable, image Docker, résumé, rapport de tests en artefact | ✅ |
+| Chaîne CI en six étapes : *pull*, *push*, serveur CI, *build*, notification, livrable | `.github/workflows/ci.yml` : `flake8`, 187 tests contre un PostgreSQL jetable, image Docker, résumé, rapport de tests en artefact | ✅ |
 | CI puis CD : du développement à la production | La CI tourne à chaque push ; le chargement vers AWS se lance à la main, car les identifiants du Learner Lab expirent à chaque session | ✅ |
-| Orchestration avec Airflow | Un DAG qui enchaîne collecte, qualité, consolidation et chargement | 🔜 |
+| Orchestration avec Airflow | `orchestration/dag_observatoire.py` : sept tâches, extraction → transformation → chargement (PostgreSQL et MongoDB avec Python, graphiques, AWS) et le flux Kafka, toutes les 6 heures. Voir le [guide technique](guide-technique.md#17-orchestration-avec-airflow) | ✅ |

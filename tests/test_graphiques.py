@@ -1,6 +1,8 @@
 import pandas as pd
 import pytest
+from PIL import Image
 
+from src import graphiques
 from src.graphiques import (
     generer_graphiques,
     heures_de_nuit,
@@ -75,24 +77,24 @@ def test_trous_ne_signale_rien_pour_une_serie_continue():
 # --- tracés ---
 
 def test_generer_graphiques_cree_les_trois_images(tmp_path):
-    chemins = generer_graphiques(tableau(), tmp_path)
+    chemins = generer_graphiques(tableau(), tmp_path, animer=False)
 
     assert sorted(c.name for c in chemins) == ["demande-temperature.png", "profil-horaire.png", "qualite-chronologie.png"]
     assert all(c.stat().st_size > 0 for c in chemins)
 
 
 def test_generer_graphiques_ne_fait_rien_avec_un_tableau_vide(tmp_path):
-    assert generer_graphiques(pd.DataFrame(), tmp_path) == []
+    assert generer_graphiques(pd.DataFrame(), tmp_path, animer=False) == []
     assert list(tmp_path.iterdir()) == []
 
 
 def test_profil_horaire_saute_si_aucun_jour_complet(tmp_path, caplog):
-    assert tracer_profil_horaire(tableau(heures=10), tmp_path) is None
+    assert tracer_profil_horaire(tableau(heures=10), tmp_path, animer=False) is None
     assert "aucun jour complet" in caplog.text
 
 
 def test_temperature_saute_s_il_manque_des_points(tmp_path, caplog):
-    assert tracer_demande_temperature(tableau(heures=2), tmp_path) is None
+    assert tracer_demande_temperature(tableau(heures=2), tmp_path, animer=False) is None
     assert "heures de nuit utilisables" in caplog.text
 
 
@@ -100,6 +102,46 @@ def test_chronologie_trace_meme_avec_un_trou_et_une_anomalie(tmp_path):
     df = pd.concat([tableau(heures=24), tableau("2026-12-12 00:00", heures=24)], ignore_index=True)
     df.loc[5, "anomalie"] = True
 
-    chemin = tracer_chronologie(df, tmp_path)
+    chemin = tracer_chronologie(df, tmp_path, animer=False)
 
     assert chemin.name == "qualite-chronologie.png"
+
+
+# --- animations GIF ---
+
+@pytest.fixture
+def animation_courte(monkeypatch):
+    """Pas de pause finale : les tests restent rapides."""
+    monkeypatch.setattr(graphiques, "PAUSE_FINALE_SECONDES", 0)
+
+
+def test_generer_graphiques_cree_aussi_les_trois_animations(tmp_path, animation_courte):
+    generer_graphiques(tableau(), tmp_path)
+
+    gifs = sorted(tmp_path.glob("*.gif"))
+    assert [g.name for g in gifs] == ["demande-temperature.gif", "profil-horaire.gif", "qualite-chronologie.gif"]
+
+
+def test_le_profil_horaire_se_dessine_une_heure_par_image(tmp_path, animation_courte):
+    tracer_profil_horaire(tableau(), tmp_path)
+
+    with Image.open(tmp_path / "profil-horaire.gif") as gif:
+        assert gif.n_frames == 24
+
+
+def test_la_pause_finale_ajoute_des_images_identiques(tmp_path, monkeypatch):
+    monkeypatch.setattr(graphiques, "PAUSE_FINALE_SECONDES", 1)
+    monkeypatch.setattr(graphiques, "IMAGES_PAR_SECONDE", 2)
+
+    tracer_profil_horaire(tableau(), tmp_path)
+
+    # 24 heures, puis la dernière image répétée 2 fois ; Pillow fusionne les images identiques consécutives
+    with Image.open(tmp_path / "profil-horaire.gif") as gif:
+        assert 24 <= gif.n_frames <= 26
+
+
+def test_sans_animation_aucun_gif(tmp_path):
+    generer_graphiques(tableau(), tmp_path, animer=False)
+
+    assert list(tmp_path.glob("*.gif")) == []
+

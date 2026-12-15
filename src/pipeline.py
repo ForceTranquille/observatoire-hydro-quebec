@@ -48,29 +48,38 @@ def charger_historique_demande(dossier=DOSSIER_RAW):
     return pd.concat(vers_dataframe(extraire_mesures(lire_json(f))) for f in fichiers)
 
 
+def extraire():
+    """Extraction : collecte les trois sources et sauvegarde le brut. Retourne demande, météo et centrales."""
+    demande_brute = collecter("Demande", telecharger_demande, "demande")
+    meteo_brute = collecter("Météo", telecharger_meteo, "meteo")
+    brutes = collecter("Centrales", telecharger_centrales, "centrales")
+    return demande_brute, meteo_brute, [Centrale.depuis_dict(d) for d in brutes]
+
+
+def transformer(meteo_brute, centrales):
+    """Transformation : qualité, consolidation et enrichissement. Retourne le tableau final et le chemin du CSV."""
+    demande = controler_qualite(charger_historique_demande())
+    meteo = meteo_vers_dataframe(meteo_brute)
+    capacite = capacite_totale(centrales)
+
+    final = enrichir(ajouter_taux_utilisation(fusionner(demande_par_heure(demande), meteo), capacite))
+    return final, sauvegarder_csv(final, DOSSIER_PROCESSED, "observatoire")
+
+
 def executer():
     """Enchaîne toutes les étapes et retourne le tableau final et le chemin du CSV."""
     log.info("===== Début du pipeline =====")
 
     # 1. Collecte des trois sources, avec sauvegarde du brut
-    demande_brute = collecter("Demande", telecharger_demande, "demande")
-    meteo_brute = collecter("Météo", telecharger_meteo, "meteo")
-    brutes = collecter("Centrales", telecharger_centrales, "centrales")
-    centrales = [Centrale.depuis_dict(d) for d in brutes]
+    demande_brute, meteo_brute, centrales = extraire()
 
     # 2. Collecte en flux : chaque mesure de demande est aussi publiée dans Kafka
     diffuser_demande(vers_dataframe(extraire_mesures(demande_brute)))
 
-    # 3. Qualité et transformation
-    demande = controler_qualite(charger_historique_demande())
-    meteo = meteo_vers_dataframe(meteo_brute)
-    capacite = capacite_totale(centrales)
+    # 3. Qualité, consolidation et sauvegarde du CSV
+    final, chemin = transformer(meteo_brute, centrales)
 
-    # 4. Fusion, enrichissement et sauvegarde
-    final = enrichir(ajouter_taux_utilisation(fusionner(demande_par_heure(demande), meteo), capacite))
-    chemin = sauvegarder_csv(final, DOSSIER_PROCESSED, "observatoire")
-
-    # 5. Persistance dans une base SQL (PostgreSQL) et une base NoSQL (MongoDB)
+    # 4. Persistance dans une base SQL (PostgreSQL) et une base NoSQL (MongoDB)
     persister(final, centrales)
 
     log.info("===== Pipeline terminé : %d heures dans %s =====", len(final), chemin.name)

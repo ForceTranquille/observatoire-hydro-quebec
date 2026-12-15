@@ -9,6 +9,7 @@ import matplotlib.dates as mdates
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
+from matplotlib.animation import FuncAnimation, PillowWriter
 from matplotlib.ticker import FuncFormatter
 
 from src.config import DOSSIER_CAPTURES
@@ -24,6 +25,12 @@ HEURES_PAR_JOUR = 24
 HEURES_DE_NUIT = range(0, 5)  # de 0 h à 4 h : peu d'activité, la température pèse plus
 POINTS_MINIMUM = 3
 TROU_MINIMUM = pd.Timedelta(hours=1)
+
+# Animations GIF du README : plus petites que les PNG pour rester légères sur GitHub
+DPI_ANIMATION = 80
+IMAGES_PAR_SECONDE = 12
+PAUSE_FINALE_SECONDES = 4  # le graphique complet reste affiché avant que l'animation recommence
+ETAPES_MAX = 48
 
 JOURS = ["lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche"]
 MOIS = ["janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc."]
@@ -62,14 +69,27 @@ def nouvelle_figure(titre, sous_titre, hauteur=5.2):
     return fig, ax
 
 
-def enregistrer(fig, dossier, nom):
-    """Sauvegarde la figure en PNG, la ferme et retourne le chemin."""
+def enregistrer(fig, dossier, nom, nb_etapes=0, dessiner_etape=None):
+    """Sauvegarde la figure en PNG, puis, si une étape de dessin est fournie, en GIF animé.
+
+    Le PNG garde le graphique complet, pour le rapport. Le GIF le redessine pas à pas pour le README :
+    dessiner_etape(k) n'affiche que les k premières étapes, et la dernière image reste à l'écran
+    quelques secondes avant que l'animation recommence.
+    """
     dossier = Path(dossier)
     dossier.mkdir(parents=True, exist_ok=True)
     chemin = dossier / nom
     fig.savefig(chemin)
-    plt.close(fig)
     log.info("Graphique enregistré : %s", chemin.name)
+
+    if dessiner_etape is not None and nb_etapes > 0:
+        images = list(range(1, nb_etapes + 1)) + [nb_etapes] * (IMAGES_PAR_SECONDE * PAUSE_FINALE_SECONDES)
+        animation = FuncAnimation(fig, dessiner_etape, frames=images, cache_frame_data=False)
+        chemin_gif = chemin.with_suffix(".gif")
+        animation.save(chemin_gif, writer=PillowWriter(fps=IMAGES_PAR_SECONDE), dpi=DPI_ANIMATION)
+        log.info("Animation enregistrée : %s", chemin_gif.name)
+
+    plt.close(fig)
     return chemin
 
 
@@ -80,7 +100,7 @@ def jours_complets(df, nombre=4):
     return list(complets[-nombre:])
 
 
-def tracer_profil_horaire(df, dossier):
+def tracer_profil_horaire(df, dossier, animer=True):
     """Une courbe par jour complet : la demande heure par heure."""
     jours = jours_complets(df)
     if not jours:
@@ -91,9 +111,11 @@ def tracer_profil_horaire(df, dossier):
         "La demande heure par heure, jour par jour",
         f"Demande horaire moyenne au Québec · {len(jours)} derniers jours complets · Hydro-Québec, données ouvertes",
     )
+    courbes = []
     for jour, couleur in zip(jours, COULEURS_JOURS):
-        heures = df[df["date"].dt.normalize() == jour]
-        ax.plot(heures["heure"], heures["demande_mw"], color=couleur, lw=2, label=nom_du_jour(jour))
+        heures = df[df["date"].dt.normalize() == jour].sort_values("heure")
+        (ligne,) = ax.plot(heures["heure"], heures["demande_mw"], color=couleur, lw=2, label=nom_du_jour(jour))
+        courbes.append((ligne, heures["heure"].to_numpy(), heures["demande_mw"].to_numpy()))
 
     ax.set_xticks(range(0, 24, 2))
     ax.set_xticklabels([f"{h} h" for h in range(0, 24, 2)])
@@ -101,7 +123,13 @@ def tracer_profil_horaire(df, dossier):
     ax.set_ylabel("Demande (MW)")
     ax.legend(frameon=False, loc="lower left", ncol=4, fontsize=10, bbox_to_anchor=(0, 1.0))
     fig.subplots_adjust(top=0.78, left=0.08, right=0.98, bottom=0.1)
-    return enregistrer(fig, dossier, "profil-horaire.png")
+
+    def dessiner_etape(k):
+        """Les courbes de tous les jours avancent ensemble, une heure à la fois."""
+        for ligne, x, y in courbes:
+            ligne.set_data(x[:k], y[:k])
+
+    return enregistrer(fig, dossier, "profil-horaire.png", HEURES_PAR_JOUR, dessiner_etape if animer else None)
 
 
 def heures_de_nuit(df):
@@ -116,7 +144,7 @@ def pente_temperature(nuit):
     return float(pente)
 
 
-def tracer_demande_temperature(df, dossier):
+def tracer_demande_temperature(df, dossier, animer=True):
     """Nuage de points demande / température pour les heures de nuit, avec la droite de tendance."""
     nuit = heures_de_nuit(df)
     if len(nuit) < POINTS_MINIMUM or nuit["temperature_c"].nunique() < 2:
@@ -131,17 +159,25 @@ def tracer_demande_temperature(df, dossier):
         "La nuit, la température fait bouger la demande",
         f"Heures de 0 h à 4 h, {len(nuit)} heures, {periode(df)} · tendance indicative",
     )
-    ax.scatter(nuit["temperature_c"], nuit["demande_mw"], s=60, color=BLEU, edgecolor="white", linewidth=1.5, zorder=3)
+    points = nuit.sort_values("date")[["temperature_c", "demande_mw"]].to_numpy()
+    nuage = ax.scatter(points[:, 0], points[:, 1], s=60, color=BLEU, edgecolor="white", linewidth=1.5, zorder=3)
 
     x = np.linspace(nuit["temperature_c"].min(), nuit["temperature_c"].max(), 10)
-    ax.plot(x, pente * x + ordonnee, color=GRIS, lw=1.5, ls="--", zorder=2)
-    ax.text(0.98, 0.95, f"≈ {abs(pente):.0f} MW {sens} par degré", transform=ax.transAxes,
-            ha="right", va="top", fontsize=10, color=TEXTE)
+    (tendance,) = ax.plot(x, pente * x + ordonnee, color=GRIS, lw=1.5, ls="--", zorder=2)
+    etiquette = ax.text(0.98, 0.95, f"≈ {abs(pente):.0f} MW {sens} par degré", transform=ax.transAxes,
+                        ha="right", va="top", fontsize=10, color=TEXTE)
 
     ax.set_xlabel("Température à Montréal (°C)")
     ax.set_ylabel("Demande (MW)")
     fig.subplots_adjust(top=0.82, left=0.08, right=0.98, bottom=0.12)
-    return enregistrer(fig, dossier, "demande-temperature.png")
+
+    def dessiner_etape(k):
+        """Les heures de nuit apparaissent dans l'ordre du temps ; la tendance vient à la fin."""
+        nuage.set_offsets(points[:k])
+        tendance.set_visible(k == len(points))
+        etiquette.set_visible(k == len(points))
+
+    return enregistrer(fig, dossier, "demande-temperature.png", len(points), dessiner_etape if animer else None)
 
 
 def trous(df):
@@ -151,7 +187,7 @@ def trous(df):
     return [(dates[i - 1], dates[i]) for i in ecarts[ecarts > TROU_MINIMUM].index]
 
 
-def tracer_chronologie(df, dossier):
+def tracer_chronologie(df, dossier, animer=True):
     """Toute la série dans le temps : les trous sont grisés et les heures signalées en rouge."""
     if df.empty:
         log.warning("Chronologie non tracée : aucune donnée")
@@ -166,30 +202,47 @@ def tracer_chronologie(df, dossier):
 
     # Une coupure dans la ligne à chaque trou, pour ne pas relier deux mesures éloignées
     segment = (df["date"].diff() > TROU_MINIMUM).cumsum()
+    morceaux = []
     for _, morceau in df.groupby(segment):
-        ax.plot(morceau["date"], morceau["demande_mw"], color=BLEU, lw=2)
+        (ligne,) = ax.plot(morceau["date"], morceau["demande_mw"], color=BLEU, lw=2)
+        morceaux.append((ligne, morceau["date"], morceau["demande_mw"]))
 
     for debut, fin in trous(df):
         ax.axvspan(debut, fin, color="#f1f1f1", zorder=0)
 
     signalees = df[df["anomalie"].astype(bool)]
-    ax.plot(signalees["date"], signalees["demande_mw"], "o", ms=8, color=ROUGE, mec="white", mew=2, zorder=4)
+    (points_rouges,) = ax.plot(signalees["date"], signalees["demande_mw"], "o", ms=8, color=ROUGE, mec="white", mew=2,
+                               zorder=4)
 
     ax.set_ylabel("Demande (MW)")
     nb_jours = (df["date"].max() - df["date"].min()).days
     ax.xaxis.set_major_locator(mdates.DayLocator(interval=max(1, nb_jours // 10)))
     ax.xaxis.set_major_formatter(mdates.DateFormatter("%d/%m"))
     fig.subplots_adjust(top=0.80, left=0.08, right=0.98, bottom=0.1)
-    return enregistrer(fig, dossier, "qualite-chronologie.png")
+
+    # La série avance dans le temps en ETAPES_MAX pas au plus, pour garder un GIF léger
+    reperes = df["date"].iloc[np.linspace(0, len(df) - 1, min(len(df), ETAPES_MAX)).round().astype(int)].tolist()
+
+    def dessiner_etape(k):
+        """La courbe se trace jusqu'au k-ième repère ; une heure signalée s'allume quand la courbe l'atteint."""
+        limite = reperes[k - 1]
+        for ligne, dates, demande in morceaux:
+            visible = dates <= limite
+            ligne.set_data(dates[visible], demande[visible])
+        atteintes = signalees["date"] <= limite
+        points_rouges.set_data(signalees["date"][atteintes], signalees["demande_mw"][atteintes])
+
+    return enregistrer(fig, dossier, "qualite-chronologie.png", len(reperes), dessiner_etape if animer else None)
 
 
-def generer_graphiques(df, dossier=DOSSIER_CAPTURES):
-    """Redessine les graphiques de la documentation et retourne la liste des fichiers créés."""
+def generer_graphiques(df, dossier=DOSSIER_CAPTURES, animer=True):
+    """Redessine les graphiques de la documentation (PNG, et GIF animés si animer) ; retourne les PNG créés."""
     if df.empty:
         log.warning("Aucun graphique : le tableau final est vide")
         return []
 
-    chemins = [trace(df, dossier) for trace in (tracer_profil_horaire, tracer_demande_temperature, tracer_chronologie)]
+    traces = (tracer_profil_horaire, tracer_demande_temperature, tracer_chronologie)
+    chemins = [trace(df, dossier, animer) for trace in traces]
     return [chemin for chemin in chemins if chemin is not None]
 
 

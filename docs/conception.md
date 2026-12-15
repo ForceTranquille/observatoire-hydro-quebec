@@ -100,7 +100,7 @@ Image : [`uml/cas-utilisation.png`](uml/cas-utilisation.png)
 
 ## 2. Composants et packages
 
-Les modules regroupés par rôle. Le pipeline dépend de tous les autres, mais aucun module ne dépend du pipeline. Tous lisent leurs paramètres dans `config`, et les trois modules de collecte partagent la même exception.
+Les modules regroupés par rôle. Le pipeline dépend de tous les autres ; seul le package `orchestration` dépend de lui, car les tâches du DAG Airflow réutilisent ses étapes `extraire()` et `transformer()`. Tous lisent leurs paramètres dans `config`, et les trois modules de collecte partagent la même exception.
 
 ```mermaid
 flowchart TB
@@ -113,6 +113,10 @@ flowchart TB
         SC["scraping_centrales"]
         RB["robots"]
         ER["erreurs<br/>ErreurCollecte"]
+    end
+    subgraph orchestration["«package» orchestration"]
+        DG["dag_observatoire<br/>DAG Airflow"]
+        ET["etapes<br/>une fonction par tâche"]
     end
     subgraph nuage["«package» nuage"]
         AW["etl_aws<br/>S3 · Glue · Athena"]
@@ -148,13 +152,15 @@ flowchart TB
     AD & AM & SC --> ER
     AD & AM & SC & RB & QA & JO & GR & PE & PR & CO & AW --> CF
     P --> CF
+    DG --> ET
+    ET --> P & PR & CO & PE & AW & GR
 ```
 
 Image : [`uml/composants.png`](uml/composants.png)
 
 ## 3. Modules et fonctions
 
-Le projet est écrit en fonctions plutôt qu'en classes : chaque module est représenté ici comme une classe UML avec le stéréotype «module», et ses fonctions publiques comme des opérations. Seule `ErreurCollecte` est une vraie classe, qui hérite d'`Exception`.
+Le projet est écrit en fonctions plutôt qu'en classes : chaque module est représenté ici comme une classe UML avec le stéréotype «module», et ses fonctions publiques comme des opérations. Les vraies classes sont la `Centrale` (un `NamedTuple`) et les trois exceptions du projet, qui héritent d'`Exception` : `ErreurCollecte` pour la collecte, `ErreurAWS` pour le nuage et `ErreurEtape` pour les tâches Airflow. Le module `dag_observatoire` porte le stéréotype «DAG Airflow» : Airflow le lit pour connaître les tâches, et chacune appelle une fonction du module `etapes`.
 
 ```mermaid
 classDiagram
@@ -275,6 +281,8 @@ classDiagram
         +collecter(nom, telecharger, prefixe, dossier) dict
         +telecharger_centrales() list
         +charger_historique_demande(dossier) DataFrame
+        +extraire() tuple
+        +transformer(meteo_brute, centrales) tuple
         +executer() tuple
         +main() int
     }
@@ -297,6 +305,34 @@ classDiagram
     scraping_centrales ..> Centrale : crée
     persistance ..> Centrale : enregistre
     pipeline ..> ErreurCollecte : rattrape
+    class etapes {
+        «module»
+        +lire_dernier_brut(prefixe, dossier) dict
+        +lire_centrales(dossier) list
+        +lire_consolide(chemin_csv) DataFrame
+        +extraire()
+        +transformer() str
+        +charger(chemin_csv)
+        +dessiner(chemin_csv) list
+        +publier_aws(chemin_csv) bool
+        +diffuser() bool
+        +consommer() bool
+    }
+    class ErreurEtape
+    Exception <|-- ErreurEtape
+    class dag_observatoire {
+        «DAG Airflow»
+        +observatoire_hydro_quebec() DAG
+        +sauter_si(rien_a_faire, raison)
+    }
+    dag_observatoire ..> etapes : une tâche par fonction
+    etapes ..> ErreurEtape : lève
+    etapes ..> pipeline : extraire · transformer
+    etapes ..> persistance : charger
+    etapes ..> etl_aws : publier_aws
+    etapes ..> producteur : diffuser
+    etapes ..> consommateur : consommer
+    etapes ..> graphiques : dessiner
 ```
 
 Image : [`uml/classes.png`](uml/classes.png)
@@ -382,7 +418,7 @@ Image : [`uml/activite-qualite.png`](uml/activite-qualite.png)
 
 ## 6. Déploiement
 
-Où chaque pièce s'exécute. Le pipeline tourne sur un poste Windows, lancé par le Planificateur de tâches, et appelle trois services en HTTPS. Les bases et Kafka tournent dans des conteneurs Docker. Le code part sur GitHub, où la chaîne CI le vérifie à chaque push. Pendant une session Learner Lab, `python mod_main.py aws` envoie le tableau consolidé vers S3, puis Glue et Athena.
+Où chaque pièce s'exécute. Le pipeline tourne sur un poste Windows, lancé par le Planificateur de tâches, et appelle trois services en HTTPS. Les bases et Kafka tournent dans des conteneurs Docker. Le code part sur GitHub, où la chaîne CI le vérifie à chaque push. Pendant une session Learner Lab, `python mod_main.py aws` envoie le tableau consolidé vers S3, puis Glue et Athena. Airflow, dans son propre conteneur, peut remplacer le Planificateur de tâches : son DAG appelle les mêmes étapes Python, qui écrivent dans PostgreSQL et MongoDB avec psycopg et pymongo, et garde son historique dans une base PostgreSQL à part.
 
 ```mermaid
 flowchart LR
@@ -397,11 +433,17 @@ flowchart LR
         SQL[("«conteneur Docker»<br/>PostgreSQL 16")]
         MDB[("«conteneur Docker»<br/>MongoDB 7")]
         KF["«conteneur Docker»<br/>Kafka + Zookeeper"]
+        AF["«conteneur Docker»<br/>Airflow 3 · DAG toutes les 6 heures"]
+        AFDB[("«conteneur Docker»<br/>PostgreSQL d'Airflow")]
         TS -- "python.exe mod_main.py" --> PY
         PY --> RAW & PROC & LOG & CAP
         PY -- ".env" --> SQL
         PY -- ".env" --> MDB
         PY -- "localhost:9092" --> KF
+        AF --> RAW & PROC
+        AF -- "psycopg · pymongo" --> SQL & MDB
+        AF -- "kafka:29092" --> KF
+        AF -- métadonnées --> AFDB
     end
     subgraph Web["«nuage» Internet"]
         HQ["hydroquebec.com<br/>HTTPS · JSON"]
