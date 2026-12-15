@@ -1,5 +1,6 @@
 # Les serveurs du projet : bases de données (PostgreSQL, MongoDB), collecte en flux (Zookeeper, Kafka) et orchestration (Airflow, profil « airflow »).
-# Démarrer : docker compose up -d    Arrêter : docker compose down
+# Démarrer : docker compose up -d --wait    Arrêter : docker compose down
+# --wait rend la main seulement quand les services sont prêts (healthchecks au vert).
 # Les identifiants viennent du fichier .env (copie de .env.example, jamais versionné).
 
 services:
@@ -28,7 +29,7 @@ services:
       MONGO_INITDB_ROOT_USERNAME: ${MONGO_UTILISATEUR}
       MONGO_INITDB_ROOT_PASSWORD: ${MONGO_MOT_DE_PASSE}
     ports:
-      - "27017:27017"
+      - "${MONGO_PORT:-27017}:27017"
     volumes:
       - donnees-mongodb:/data/db
     healthcheck:
@@ -47,7 +48,8 @@ services:
       ZOOKEEPER_TICK_TIME: 2000
     restart: unless-stopped
 
-  # Le courtier Kafka. Deux écoutes : kafka:29092 pour les conteneurs, localhost:9092 pour Windows
+  # Le courtier Kafka. Deux écoutes : kafka:29092 pour les conteneurs, 127.0.0.1:9092 pour Windows.
+  # On annonce 127.0.0.1 plutôt que localhost : sous Windows, localhost part souvent en IPv6 (::1).
   kafka:
     image: confluentinc/cp-kafka:7.6.1
     container_name: observatoire-kafka
@@ -59,7 +61,7 @@ services:
       KAFKA_BROKER_ID: 1
       KAFKA_ZOOKEEPER_CONNECT: zookeeper:2181
       KAFKA_LISTENERS: INTERNE://0.0.0.0:29092,EXTERNE://0.0.0.0:9092
-      KAFKA_ADVERTISED_LISTENERS: INTERNE://kafka:29092,EXTERNE://localhost:9092
+      KAFKA_ADVERTISED_LISTENERS: INTERNE://kafka:29092,EXTERNE://127.0.0.1:9092
       KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: INTERNE:PLAINTEXT,EXTERNE:PLAINTEXT
       KAFKA_INTER_BROKER_LISTENER_NAME: INTERNE
       KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
@@ -69,6 +71,8 @@ services:
       interval: 10s
       timeout: 10s
       retries: 10
+      # Le courtier met une vingtaine de secondes à joindre Zookeeper : ces échecs-là ne comptent pas
+      start_period: 30s
     restart: unless-stopped
 
   # Le pipeline lui-même, dans un conteneur. Il ne démarre pas avec docker compose up :
@@ -116,7 +120,7 @@ services:
     restart: unless-stopped
 
   # Airflow orchestre le pipeline : le DAG est dans src/orchestration/dag_observatoire.py.
-  # Démarrer : docker compose --profile airflow up -d    Interface : http://localhost:8080
+  # Démarrer : docker compose --profile airflow up -d --wait    Interface : http://localhost:8080
   # L'image part de celle d'Airflow et y ajoute les bibliothèques du projet, sans fichier Dockerfile de plus.
   airflow:
     build:
