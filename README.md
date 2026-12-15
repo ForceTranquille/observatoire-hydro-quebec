@@ -42,7 +42,7 @@ La demande d'Hydro-Québec aux 15 minutes, la température heure par heure et la
 - [Démarrage rapide](#démarrage-rapide)
 - [Livrable](#livrable)
 - [Limites connues](#limites-connues)
-- [Documentation détaillée](#documentation-détaillée)
+- [Documentation](#documentation)
 - [Feuille de route](#feuille-de-route)
 - [Auteur](#auteur)
 
@@ -60,15 +60,7 @@ Projet réalisé dans le cadre du cours **420-C71-BB – Collecte de données**,
 
 ## Démarche
 
-Le processus a été décrit avant d'écrire le code, comme le demande l'énoncé :
-
-| Étape | Document |
-|---|---|
-| Fixer le domaine, la question et les données nécessaires | [Besoins en données](docs/besoins-donnees.md) |
-| Décrire le processus avec une notation et un workflow | [Workflow](docs/workflow.md) |
-| Fixer les règles de collecte avant la première requête | [Éthique et conformité](docs/ethique-collecte.md) |
-| Comparer le code Python à un agent IA | [Approche 2](docs/approche2-agent-ia.md) |
-| Vérifier chaque exigence de l'énoncé | [Conformité à l'énoncé](docs/conformite-enonce.md) |
+Le processus a été décrit avant d'écrire le code, comme le demande l'énoncé : les [besoins en données](docs/enonce.md#1-besoins-en-données), le [workflow](docs/enonce.md#2-workflow-de-la-collecte) et les [règles d'éthique](docs/enonce.md#3-éthique-de-la-collecte) d'abord, puis la comparaison avec un [agent IA](docs/enonce.md#4-approche-2--un-agent-ia). Chaque exigence de l'énoncé est reliée à l'endroit du dépôt qui y répond dans [Le TP, exigence par exigence](docs/enonce.md).
 
 ## Fonctionnalités
 
@@ -155,7 +147,7 @@ observatoire-hydro-quebec/
 │   ├── pipeline.py          Point d'entrée unique
 │   └── config.py            URL, paramètres, chemins, seuil
 ├── tests/                   Un fichier de tests par module, et un vrai fichier figé
-├── docs/                    Guide technique, conception UML, orchestration, lien avec le cours, captures, exemple
+├── docs/                    Documentation, livrables, diagrammes UML, captures, exemple
 ├── .github/workflows/ci.yml Chaîne d'intégration continue en six étapes
 ├── Dockerfile               Image du pipeline
 ├── docker-compose.yml       PostgreSQL, MongoDB, Zookeeper, Kafka, le pipeline et Airflow
@@ -242,7 +234,7 @@ La conception est documentée par six diagrammes UML, réunis avec leurs explica
 - **Le `robots.txt` est vérifié par le code avant tout scraping.** S'il interdit l'accès, répond 403 ou ne répond pas, la collecte est abandonnée. La règle est dans le code, pas seulement dans le rapport.
 - **Le robot s'identifie** avec le nom du projet et un moyen de contact.
 - **Les requêtes sont espacées** : 13, 15 ou 18 secondes, au hasard, entre le `robots.txt` et la page.
-- Détail des règles et des verdicts : [Éthique et conformité de la collecte](docs/ethique-collecte.md).
+- Détail des règles et des verdicts : [éthique de la collecte](docs/enonce.md#3-éthique-de-la-collecte).
 - **Quatre collectes par jour au plus.** La fenêtre de 48 heures de la source laisse une large marge.
 - **Aucune donnée personnelle**, donc rien à anonymiser avant une jointure. Les trois sources sont des données publiques agrégées.
 - **Un robot honnête.** Le `User-Agent` identifie le projet. Pas de proxy ni d'horaire aléatoire pour masquer l'origine des requêtes : le site autorise la collecte, et quatre requêtes par jour ne le justifieraient pas.
@@ -337,20 +329,18 @@ Le livrable du pipeline est un tableau horaire consolidé. Un exemple réel est 
 - **Le nuage d'un compte étudiant.** Le Learner Lab interdit de créer un bucket, de supprimer un objet et de passer le rôle `LabRole` ; ses identifiants expirent à chaque session. L'ETL AWS ne tourne donc que pendant une session ouverte.
 - **Airflow en mode développement.** Le conteneur utilise `airflow standalone`, sans écran de connexion, sur le poste seulement. En production, il faudrait séparer l'ordonnanceur et le serveur web, et activer l'authentification.
 
-## Documentation détaillée
+## Documentation
 
-- **[Livrables](docs/livrables/README.md)** : le rapport (PDF et Word), la présentation de soutenance et le plan de la démonstration.
-- [Conformité à l'énoncé](docs/conformite-enonce.md) : chaque exigence du TP et l'endroit du dépôt qui y répond.
-- [Workflow](docs/workflow.md) : la notation et le schéma du processus de collecte.
-- [Besoins en données](docs/besoins-donnees.md) : domaine, thème, sources retenues et écartées.
-- [Approche 2](docs/approche2-agent-ia.md) : essais de collecte avec un agent IA, comparés au code Python.
-- [Éthique et conformité](docs/ethique-collecte.md) : règles appliquées par le code et verdicts observés.
-- [Orchestration](docs/orchestration.md) : comparaison d'Airflow, Prefect, Luigi et NiFi, et le travail Airflow du cours.
-- [Code commenté ligne par ligne](docs/code-commente/README.md) : chaque fichier Python, fonction par fonction, avec l'explication de chaque ligne sous le code.
-- [Guide technique](docs/guide-technique.md) : format de chaque source, rôle de chaque module et de chaque fonction, contrôle de qualité, consolidation, résilience, graphiques, journal et tests.
-- [Conception](docs/conception.md) : l'architecture ETL et les six diagrammes UML, chacun avec son explication.
-- [Le cours et le TP](docs/cours-et-tp.md) : chaque notion vue en classe, séance par séance, et où elle se trouve dans le projet.
-- [Exemple de livrable](docs/exemple/observatoire_exemple.csv) : le tableau consolidé, tel que produit par le pipeline.
+Tout part de **[la page d'accueil de la documentation](docs/README.md)**, qui dit par où commencer selon ce qu'on cherche.
+
+| Document | Ce qu'on y trouve |
+|---|---|
+| [Livrables](docs/README.md#livrables) | Le rapport (PDF et Word), la présentation de soutenance, le plan de la démo |
+| [Le TP, exigence par exigence](docs/enonce.md) | La conformité à l'énoncé, les besoins en données, le workflow, l'éthique, l'approche 2 et le travail Airflow |
+| [Guide technique](docs/guide-technique.md) | Le rôle de chaque module et de chaque fonction, de la collecte à Airflow |
+| [Conception](docs/conception.md) | L'architecture ETL et six diagrammes UML |
+| [Code commenté](docs/code-commente/README.md) | Chaque fichier Python, fonction par fonction, ligne par ligne |
+| [Le cours et le TP](docs/cours-et-tp.md) | Chaque notion vue en classe et où elle se trouve dans le projet |
 
 ## Feuille de route
 

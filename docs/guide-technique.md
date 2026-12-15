@@ -591,7 +591,7 @@ Le chemin du CSV passe de `transformer` aux trois tâches suivantes par un modè
 
 ### Le travail Airflow du cours — `orchestration/dag_travail_airflow.py`
 
-Un second DAG, `travail_airflow`, reprend l'exercice du cours : T1 (`BashOperator`, démarrage), T2 (`PythonOperator` : `imprimer()` appelle `collecter()`, qui retourne « Travail terminée ») et T3 (`BashOperator`, fin), en séquence avec `set_downstream` et `set_upstream`. Il n'a pas d'horaire : on le lance à la main. La comparaison d'Airflow, Prefect, Luigi et NiFi demandée par le même travail est dans [Orchestration](orchestration.md).
+Un second DAG, `travail_airflow`, reprend l'exercice du cours : T1 (`BashOperator`, démarrage), T2 (`PythonOperator` : `imprimer()` appelle `collecter()`, qui retourne « Travail terminée ») et T3 (`BashOperator`, fin), en séquence avec `set_downstream` et `set_upstream`. Il n'a pas d'horaire : on le lance à la main. La comparaison d'Airflow, Prefect, Luigi et NiFi demandée par le même travail est dans [Orchestration](enonce.md#5-travail-airflow).
 
 ### Les étapes — `orchestration/etapes.py`
 
