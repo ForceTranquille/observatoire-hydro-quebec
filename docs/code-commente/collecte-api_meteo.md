@@ -1,48 +1,128 @@
-# `src/collecte/api_meteo.py` commenté ligne par ligne
+# `src/collecte/api_meteo.py`
 
-[← Tous les fichiers](README.md) · 1. Entrée et collecte · 59 lignes · [le fichier dans le dépôt](../../src/collecte/api_meteo.py)
+[← Tous les fichiers](README.md) · 1. Entrée et collecte · 59 lignes · [ouvrir le fichier](../../src/collecte/api_meteo.py)
 
-| Ligne | Code | Ce que fait la ligne |
-|---:|---|---|
-| 1 | <code>import logging</code> | Le module de journalisation. |
-| 3 | <code>import requests</code> | requests, pour les requêtes HTTP. |
-| 5 | <code>from src.collecte.erreurs import ErreurCollecte</code> | L'exception du projet. |
-| 6 | <code>from src.config import PARAMS_METEO, TIMEOUT_SECONDES, URL_METEO</code> | Les paramètres de la source météo, définis dans config.py. |
-| 9 | <code>log = logging.getLogger(__name__)</code> | Le journal de ce module. |
-| 12 | <code>def _erreur(message):</code> | Même fonction utilitaire que dans api\_demande. |
-| 13 | <code>&nbsp;&nbsp;&nbsp;&nbsp;&quot;&quot;&quot;Écrit l&#x27;erreur dans le journal et retourne l&#x27;exception correspondante.&quot;&quot;&quot;</code> | Docstring. |
-| 14 | <code>&nbsp;&nbsp;&nbsp;&nbsp;log.error(message)</code> | Écrit le message dans le journal… |
-| 15 | <code>&nbsp;&nbsp;&nbsp;&nbsp;return ErreurCollecte(message)</code> | …et retourne l'exception, que l'appelant lèvera. |
-| 18 | <code>def telecharger_meteo(url=URL_METEO, params=PARAMS_METEO, timeout=TIMEOUT_SECONDES):</code> | La fonction de collecte, avec l'adresse, les paramètres et le délai par défaut. |
-| 19 | <code>&nbsp;&nbsp;&nbsp;&nbsp;&quot;&quot;&quot;Télécharge la température horaire et retourne la réponse en dictionnaire.&quot;&quot;&quot;</code> | Docstring. |
-| 20 | <code>&nbsp;&nbsp;&nbsp;&nbsp;log.info(&quot;Téléchargement de la météo : %s&quot;, url)</code> | Note l'adresse interrogée. |
-| 22 | <code>&nbsp;&nbsp;&nbsp;&nbsp;# 1. Envoyer la requête, avec les paramètres</code> | Commentaire : étape 1. |
-| 23 | <code>&nbsp;&nbsp;&nbsp;&nbsp;try:</code> | Bloc try. |
-| 24 | <code>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;reponse = requests.get(url, params=params, timeout=timeout)</code> | params=params : requests ajoute les paramètres à l'adresse (latitude, longitude, fuseau…). |
-| 25 | <code>&nbsp;&nbsp;&nbsp;&nbsp;except requests.exceptions.Timeout as erreur:</code> | Délai dépassé… |
-| 26 | <code>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;raise _erreur(f&quot;Délai dépassé ({timeout} s) pour {url}&quot;) from erreur</code> | …erreur claire. |
-| 27 | <code>&nbsp;&nbsp;&nbsp;&nbsp;except requests.exceptions.RequestException as erreur:</code> | Autre erreur réseau… |
-| 28 | <code>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;raise _erreur(f&quot;Impossible de joindre {url} : {erreur}&quot;) from erreur</code> | …erreur claire avec le détail. |
-| 30 | <code>&nbsp;&nbsp;&nbsp;&nbsp;# 2. Vérifier le code de statut HTTP</code> | Commentaire : étape 2. |
-| 31 | <code>&nbsp;&nbsp;&nbsp;&nbsp;if reponse.status_code != 200:</code> | Le code HTTP doit être 200. |
-| 32 | <code>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;raise _erreur(f&quot;Réponse HTTP {reponse.status_code} pour {url}&quot;)</code> | Sinon, erreur. |
-| 34 | <code>&nbsp;&nbsp;&nbsp;&nbsp;# 3. Décoder le JSON</code> | Commentaire : étape 3. |
-| 35 | <code>&nbsp;&nbsp;&nbsp;&nbsp;try:</code> | Bloc try. |
-| 36 | <code>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;donnees = reponse.json()</code> | Décode le JSON. |
-| 37 | <code>&nbsp;&nbsp;&nbsp;&nbsp;except ValueError as erreur:</code> | Contenu qui n'est pas du JSON… |
-| 38 | <code>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;raise _erreur(&quot;Le contenu reçu n&#x27;est pas du JSON valide&quot;) from erreur</code> | …erreur claire. |
-| 40 | <code>&nbsp;&nbsp;&nbsp;&nbsp;# 4. Vérifier la structure : deux listes parallèles de même longueur</code> | Commentaire : la météo arrive en deux listes parallèles, les heures et les températures. |
-| 41 | <code>&nbsp;&nbsp;&nbsp;&nbsp;horaire = donnees.get(&quot;hourly&quot;, {})</code> | Récupère la partie « hourly ». .get(…, {}) retourne un dictionnaire vide si elle manque, au lieu de planter. |
-| 42 | <code>&nbsp;&nbsp;&nbsp;&nbsp;if &quot;time&quot; not in horaire or &quot;temperature_2m&quot; not in horaire:</code> | Les deux listes doivent exister… |
-| 43 | <code>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;raise _erreur(&quot;Les listes &#x27;hourly.time&#x27; et &#x27;hourly.temperature_2m&#x27; sont absentes du JSON reçu&quot;)</code> | …sinon, erreur. |
-| 45 | <code>&nbsp;&nbsp;&nbsp;&nbsp;if len(horaire[&quot;time&quot;]) != len(horaire[&quot;temperature_2m&quot;]):</code> | Les deux listes doivent avoir la même longueur, sinon on associerait une température à la mauvaise heure. |
-| 46 | <code>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;raise _erreur(&quot;Les listes d&#x27;heures et de températures n&#x27;ont pas la même longueur&quot;)</code> | Sinon, erreur. |
-| 48 | <code>&nbsp;&nbsp;&nbsp;&nbsp;log.info(&quot;Réponse reçue : %d heures&quot;, len(horaire[&quot;time&quot;]))</code> | Note le nombre d'heures reçues. |
-| 49 | <code>&nbsp;&nbsp;&nbsp;&nbsp;return donnees</code> | Retourne le dictionnaire. |
-| 52 | <code>if __name__ == &quot;__main__&quot;:</code> | Test manuel du module. |
-| 53 | <code>&nbsp;&nbsp;&nbsp;&nbsp;from src.journal import configurer_journal</code> | Import du journal pour ce test. |
-| 55 | <code>&nbsp;&nbsp;&nbsp;&nbsp;configurer_journal()</code> | Prépare le journal. |
-| 56 | <code>&nbsp;&nbsp;&nbsp;&nbsp;donnees = telecharger_meteo()</code> | Télécharge la météo. |
-| 57 | <code>&nbsp;&nbsp;&nbsp;&nbsp;horaire = donnees[&quot;hourly&quot;]</code> | Récupère la partie horaire. |
-| 58 | <code>&nbsp;&nbsp;&nbsp;&nbsp;for heure, temperature in list(zip(horaire[&quot;time&quot;], horaire[&quot;temperature_2m&quot;]))[:5]:</code> | zip associe chaque heure à sa température ; [:5] garde les 5 premières paires. |
-| 59 | <code>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;print(heure, temperature, &quot;°C&quot;)</code> | Affiche l'heure et la température. |
+Le fichier est présenté dans l'ordre, une unité à la fois : imports, constantes, puis chaque fonction. Sous chaque bloc de code, l'explication de chaque ligne, repérée par son numéro dans le fichier.
+
+### Imports · lignes 1 à 6
+
+```python
+import logging
+
+import requests
+
+from src.collecte.erreurs import ErreurCollecte
+from src.config import PARAMS_METEO, TIMEOUT_SECONDES, URL_METEO
+```
+
+- **1** · Le module de journalisation.
+- **3** · requests, pour les requêtes HTTP.
+- **5** · L'exception du projet.
+- **6** · Les paramètres de la source météo, définis dans config.py.
+
+### Constantes et réglages · ligne 9
+
+```python
+log = logging.getLogger(__name__)
+```
+
+- **9** · Le journal de ce module.
+
+### Fonction `_erreur` · lignes 12 à 15
+
+```python
+def _erreur(message):
+    """Écrit l'erreur dans le journal et retourne l'exception correspondante."""
+    log.error(message)
+    return ErreurCollecte(message)
+```
+
+- **12** · Même fonction utilitaire que dans api\_demande.
+- **13** · Docstring.
+- **14** · Écrit le message dans le journal…
+- **15** · …et retourne l'exception, que l'appelant lèvera.
+
+### Fonction `telecharger_meteo` · lignes 18 à 49
+
+```python
+def telecharger_meteo(url=URL_METEO, params=PARAMS_METEO, timeout=TIMEOUT_SECONDES):
+    """Télécharge la température horaire et retourne la réponse en dictionnaire."""
+    log.info("Téléchargement de la météo : %s", url)
+
+    # 1. Envoyer la requête, avec les paramètres
+    try:
+        reponse = requests.get(url, params=params, timeout=timeout)
+    except requests.exceptions.Timeout as erreur:
+        raise _erreur(f"Délai dépassé ({timeout} s) pour {url}") from erreur
+    except requests.exceptions.RequestException as erreur:
+        raise _erreur(f"Impossible de joindre {url} : {erreur}") from erreur
+
+    # 2. Vérifier le code de statut HTTP
+    if reponse.status_code != 200:
+        raise _erreur(f"Réponse HTTP {reponse.status_code} pour {url}")
+
+    # 3. Décoder le JSON
+    try:
+        donnees = reponse.json()
+    except ValueError as erreur:
+        raise _erreur("Le contenu reçu n'est pas du JSON valide") from erreur
+
+    # 4. Vérifier la structure : deux listes parallèles de même longueur
+    horaire = donnees.get("hourly", {})
+    if "time" not in horaire or "temperature_2m" not in horaire:
+        raise _erreur("Les listes 'hourly.time' et 'hourly.temperature_2m' sont absentes du JSON reçu")
+
+    if len(horaire["time"]) != len(horaire["temperature_2m"]):
+        raise _erreur("Les listes d'heures et de températures n'ont pas la même longueur")
+
+    log.info("Réponse reçue : %d heures", len(horaire["time"]))
+    return donnees
+```
+
+- **18** · La fonction de collecte, avec l'adresse, les paramètres et le délai par défaut.
+- **19** · Docstring.
+- **20** · Note l'adresse interrogée.
+- **22** · Commentaire : étape 1.
+- **23** · Bloc try.
+- **24** · params=params : requests ajoute les paramètres à l'adresse (latitude, longitude, fuseau…).
+- **25** · Délai dépassé…
+- **26** · …erreur claire.
+- **27** · Autre erreur réseau…
+- **28** · …erreur claire avec le détail.
+- **30** · Commentaire : étape 2.
+- **31** · Le code HTTP doit être 200.
+- **32** · Sinon, erreur.
+- **34** · Commentaire : étape 3.
+- **35** · Bloc try.
+- **36** · Décode le JSON.
+- **37** · Contenu qui n'est pas du JSON…
+- **38** · …erreur claire.
+- **40** · Commentaire : la météo arrive en deux listes parallèles, les heures et les températures.
+- **41** · Récupère la partie « hourly ». .get(…, {}) retourne un dictionnaire vide si elle manque, au lieu de planter.
+- **42** · Les deux listes doivent exister…
+- **43** · …sinon, erreur.
+- **45** · Les deux listes doivent avoir la même longueur, sinon on associerait une température à la mauvaise heure.
+- **46** · Sinon, erreur.
+- **48** · Note le nombre d'heures reçues.
+- **49** · Retourne le dictionnaire.
+
+### Lancement direct du fichier · lignes 52 à 59
+
+```python
+if __name__ == "__main__":
+    from src.journal import configurer_journal
+
+    configurer_journal()
+    donnees = telecharger_meteo()
+    horaire = donnees["hourly"]
+    for heure, temperature in list(zip(horaire["time"], horaire["temperature_2m"]))[:5]:
+        print(heure, temperature, "°C")
+```
+
+- **52** · Test manuel du module.
+- **53** · Import du journal pour ce test.
+- **55** · Prépare le journal.
+- **56** · Télécharge la météo.
+- **57** · Récupère la partie horaire.
+- **58** · zip associe chaque heure à sa température ; [:5] garde les 5 premières paires.
+- **59** · Affiche l'heure et la température.

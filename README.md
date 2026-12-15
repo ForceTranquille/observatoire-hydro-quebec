@@ -339,13 +339,14 @@ Le livrable du pipeline est un tableau horaire consolidé. Un exemple réel est 
 
 ## Documentation détaillée
 
+- **[Livrables](docs/livrables/README.md)** : le rapport (PDF et Word), la présentation de soutenance et le plan de la démonstration.
 - [Conformité à l'énoncé](docs/conformite-enonce.md) : chaque exigence du TP et l'endroit du dépôt qui y répond.
 - [Workflow](docs/workflow.md) : la notation et le schéma du processus de collecte.
 - [Besoins en données](docs/besoins-donnees.md) : domaine, thème, sources retenues et écartées.
 - [Approche 2](docs/approche2-agent-ia.md) : essais de collecte avec un agent IA, comparés au code Python.
 - [Éthique et conformité](docs/ethique-collecte.md) : règles appliquées par le code et verdicts observés.
 - [Orchestration](docs/orchestration.md) : comparaison d'Airflow, Prefect, Luigi et NiFi, et le travail Airflow du cours.
-- [Code commenté ligne par ligne](docs/code-commente/README.md) : chaque fichier Python, avec l'explication de chaque ligne à côté du code.
+- [Code commenté ligne par ligne](docs/code-commente/README.md) : chaque fichier Python, fonction par fonction, avec l'explication de chaque ligne sous le code.
 - [Guide technique](docs/guide-technique.md) : format de chaque source, rôle de chaque module et de chaque fonction, contrôle de qualité, consolidation, résilience, graphiques, journal et tests.
 - [Conception](docs/conception.md) : l'architecture ETL et les six diagrammes UML, chacun avec son explication.
 - [Le cours et le TP](docs/cours-et-tp.md) : chaque notion vue en classe, séance par séance, et où elle se trouve dans le projet.
@@ -367,6 +368,7 @@ Le livrable du pipeline est un tableau horaire consolidé. Un exemple réel est 
 - [x] Documents de l'énoncé : workflow, besoins en données, approche 2, éthique
 - [x] Pauses aléatoires de 13, 15 ou 18 s entre deux requêtes vers le même site
 - [x] Orchestration avec Airflow : DAG de neuf tâches planifié toutes les 6 heures, travail Airflow du cours, comparaison Airflow, Prefect, Luigi et NiFi
+- [x] Livrables : rapport, présentation, code commenté ligne par ligne
 - [ ] Modèle de prévision de la demande (cours suivant)
 
 ## Auteur

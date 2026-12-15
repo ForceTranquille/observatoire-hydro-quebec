@@ -1,6 +1,6 @@
 # Code commenté ligne par ligne
 
-Chaque fichier Python du projet, avec l'explication de chaque ligne à côté du code. Pour la vue d'ensemble, voir le [guide technique](../guide-technique.md) et la [conception](../conception.md).
+Chaque fichier Python du projet, présenté fonction par fonction, avec l'explication de chaque ligne sous le code. Pour la vue d'ensemble, voir le [guide technique](../guide-technique.md) et la [conception](../conception.md).
 
 ## 1. Entrée et collecte
 
