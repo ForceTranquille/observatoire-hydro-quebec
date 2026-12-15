@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pandas as pd
 import pytest
-from botocore.exceptions import ClientError
+from botocore.exceptions import ClientError, CredentialRetrievalError
 
 from src.orchestration import etapes
 from src.orchestration.etapes import ErreurEtape
@@ -166,6 +166,16 @@ def test_publier_aws_est_saute_sans_identifiants(monkeypatch, consolide):
     assert etapes.publier_aws(str(consolide)) is False
 
 
+def test_publier_aws_est_saute_si_les_identifiants_sont_illisibles(monkeypatch, consolide):
+    class SessionEnPanne:
+        def get_credentials(self):
+            raise CredentialRetrievalError(provider="container-role", error_msg="403")
+
+    monkeypatch.setattr(etapes.boto3, "Session", SessionEnPanne)
+
+    assert etapes.publier_aws(str(consolide)) is False
+
+
 def test_publier_aws_lance_l_etl(monkeypatch, consolide):
     monkeypatch.setattr(etapes.boto3, "Session", lambda: FauxSession("identifiants"))
     monkeypatch.setattr(etapes.boto3, "client", lambda service, region_name: service)
@@ -194,7 +204,7 @@ def test_publier_aws_donne_une_piste_en_cas_d_erreur(monkeypatch, consolide):
         etapes.publier_aws(str(consolide))
 
 
-# --- Le DAG (seulement si Airflow est installé, comme dans le conteneur Airflow) ---
+# --- Les DAG (seulement si Airflow est installé, comme dans le conteneur Airflow) ---
 
 def test_le_dag_enchaine_les_taches_dans_le_bon_ordre():
     pytest.importorskip("airflow")
@@ -203,14 +213,35 @@ def test_le_dag_enchaine_les_taches_dans_le_bon_ordre():
     suivantes = {tache.task_id: sorted(tache.downstream_task_ids) for tache in dag.tasks}
 
     assert suivantes == {
+        "debut": ["extraire"],
         "extraire": ["diffuser", "transformer"],
         "diffuser": ["consommer"],
-        "consommer": [],
+        "consommer": ["fin"],
         "transformer": ["charger", "dessiner", "publier_aws"],
-        "charger": [],
-        "dessiner": [],
-        "publier_aws": [],
+        "charger": ["fin"],
+        "dessiner": ["fin"],
+        "publier_aws": ["fin"],
+        "fin": [],
     }
     assert dag.get_task("publier_aws").retries == 0
     assert dag.get_task("extraire").retries == 2
+    assert dag.get_task("fin").trigger_rule == "none_failed"
     assert dag.catchup is False and dag.max_active_runs == 1
+
+
+def test_le_travail_airflow_suit_la_sequence_t1_t2_t3():
+    pytest.importorskip("airflow")
+    from src.orchestration.dag_travail_airflow import dag_travail as dag
+
+    assert [t.task_id for t in dag.topological_sort()] == ["tache1_demarrage", "tache2_imprimer", "tache3_fin"]
+    assert dag.get_task("tache1_demarrage").bash_command == 'echo "Démarrage de la collecte de données"'
+    assert dag.get_task("tache3_fin").bash_command == 'echo "Fin du traitement"'
+
+
+def test_imprimer_affiche_ce_que_collecter_retourne(capsys):
+    pytest.importorskip("airflow")
+    from src.orchestration.dag_travail_airflow import collecter, imprimer
+
+    assert collecter() == "Travail terminée"
+    assert imprimer() == "Travail terminée"
+    assert capsys.readouterr().out == "Travail terminée\n"

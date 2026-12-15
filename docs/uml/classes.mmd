@@ -157,8 +157,20 @@ classDiagram
     Exception <|-- ErreurEtape
     class dag_observatoire {
         «DAG Airflow»
-        +observatoire_hydro_quebec() DAG
+        +debut BashOperator
+        +extraire() · transformer() str
+        +charger(chemin_csv) · dessiner(chemin_csv)
+        +publier_aws(chemin_csv)
+        +diffuser() · consommer()
+        +fin BashOperator
         +sauter_si(rien_a_faire, raison)
+    }
+    class dag_travail_airflow {
+        «DAG Airflow»
+        +tache1 BashOperator
+        +collecter() str
+        +imprimer() str
+        +tache3 BashOperator
     }
     dag_observatoire ..> etapes : une tâche par fonction
     etapes ..> ErreurEtape : lève

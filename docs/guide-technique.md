@@ -436,13 +436,13 @@ Les créneaux vides d'Hydro-Québec sont un comportement normal de la source : i
 | `test_pipeline.py` | 7 | Fichier de secours, absence de secours, codes de sortie, graphiques en panne, sérialisation des centrales |
 | `test_flux.py` | 15 | Messages et clés, confirmation, Kafka absent ou en panne, rangement dans MongoDB, relecture sans doublon, offsets, commandes de `mod_main.py`, dont `aws` |
 | `test_etl_aws.py` | 17 | Buckets existants ou créés, dépôt sans BOM et remplacé, crawler prêt, en échec ou trop lent, requête Athena réussie ou refusée, chaîne complète, identifiants absents, piste selon l'erreur |
-| `test_orchestration.py` | 18 | Lecture des zones de fichiers, chemin du CSV en texte pour le XCom, tâches sautées sans Kafka ou sans AWS, échec quand Kafka n'a pas tout reçu, piste d'erreur AWS, ordre des sept tâches du DAG (avec Airflow seulement) |
+| `test_orchestration.py` | 21 | Lecture des zones de fichiers, chemin du CSV en texte pour le XCom, tâches sautées sans Kafka ou sans AWS, échec quand Kafka n'a pas tout reçu, piste d'erreur AWS, identifiants illisibles, ordre des tâches des deux DAG, règle de la tâche `fin`, `collecter()` et `imprimer()` (avec Airflow seulement) |
 | `test_graphiques.py` | 16 | Jours complets, heures de nuit, pente connue, trous, trois images créées, cas sans données, trois GIF créés, une image par heure, pause finale, aucun GIF sans animation |
 | `test_affichage.py` | 7 | Format des MW, barres, pointes, DataFrame vide |
 | `test_journal.py` | 3 | Fichier, niveau et message, détails de Kafka masqués |
 | `test_donnees_reelles.py` | 6 | Vrai fichier figé : conformité, pas de trou, plage réaliste |
 | `test_integration.py` | 3 | Sources en direct, exclus par défaut |
-| **Total** | **190** | |
+| **Total** | **193** | |
 
 Les échantillons des tests unitaires reprennent des valeurs réelles, modifiées pour couvrir les cas limites. Le fichier `tests/donnees/demande_reelle.json` est une vraie réponse d'Hydro-Québec, figée pour que les tests restent reproductibles.
 
@@ -563,23 +563,33 @@ Le Planificateur de tâches lance le pipeline d'un seul bloc : s'il échoue, on 
 ### Le DAG — `orchestration/dag_observatoire.py`
 
 ```
-extraire ──► transformer ──► charger
-   │             ├─────────► dessiner
-   │             └─────────► publier_aws
-   └──► diffuser ──► consommer
+debut ──► extraire ──► transformer ──► charger ─────┐
+             │             ├─────────► dessiner ────┼──► fin
+             │             └─────────► publier_aws ─┤
+             └──► diffuser ──► consommer ───────────┘
 ```
 
-| Tâche | Étape ETL | Ce qu'elle fait | Sautée si |
-|---|---|---|---|
-| `extraire` | Extraction | Collecte les trois sources et sauvegarde le brut daté dans `data/raw` | jamais |
-| `transformer` | Transformation | Qualité, consolidation, enrichissement ; écrit le CSV et transmet son chemin | jamais |
-| `charger` | Chargement | Écrit le tableau et les centrales dans PostgreSQL (psycopg) et MongoDB (pymongo) | — |
-| `dessiner` | Chargement | Redessine les trois graphiques de la documentation | — |
-| `publier_aws` | Chargement | S3, crawler Glue, Athena, S3 | aucun identifiant AWS |
-| `diffuser` | Flux | Publie les mesures du dernier brut dans Kafka | Kafka non configuré |
-| `consommer` | Flux | Range les messages Kafka non lus dans MongoDB | Kafka non configuré |
+Comme dans le cours, les tâches sont des **opérateurs** : `BashOperator` exécute une commande, `PythonOperator` appelle une fonction Python (`python_callable`). Les dépendances s'écrivent avec `>>`, qui se lit « puis ». Une liste entre crochets crée plusieurs dépendances d'un coup.
+
+| Tâche | Opérateur | Étape ETL | Ce qu'elle fait | Sautée si |
+|---|---|---|---|---|
+| `debut` | `BashOperator` | — | `echo "Démarrage de la collecte de données"` | jamais |
+| `extraire` | `PythonOperator` | Extraction | Collecte les trois sources et sauvegarde le brut daté dans `data/raw` | jamais |
+| `transformer` | `PythonOperator` | Transformation | Qualité, consolidation, enrichissement ; écrit le CSV et transmet son chemin | jamais |
+| `charger` | `PythonOperator` | Chargement | Écrit le tableau et les centrales dans PostgreSQL (psycopg) et MongoDB (pymongo) | — |
+| `dessiner` | `PythonOperator` | Chargement | Redessine les trois graphiques de la documentation | — |
+| `publier_aws` | `PythonOperator` | Chargement | S3, crawler Glue, Athena, S3 | aucun identifiant AWS |
+| `diffuser` | `PythonOperator` | Flux | Publie les mesures du dernier brut dans Kafka | Kafka non configuré |
+| `consommer` | `PythonOperator` | Flux | Range les messages Kafka non lus dans MongoDB | Kafka non configuré |
+| `fin` | `BashOperator` | — | `echo "Fin du traitement"`, avec `trigger_rule="none_failed"` : s'exécute même si Kafka ou AWS ont été sautés, pas si une tâche a échoué | — |
 
 Le DAG tourne toutes les 6 heures (`0 */6 * * *`), à l'heure du Québec. `catchup=False` évite de rattraper toutes les exécutions manquées depuis la date de départ, et `max_active_runs=1` empêche deux collectes d'écrire les mêmes fichiers en même temps. Chaque tâche a droit à deux nouveaux essais, à 5 minutes d'intervalle, sauf `publier_aws` : un jeton Learner Lab expiré ne se répare pas tout seul.
+
+Le chemin du CSV passe de `transformer` aux trois tâches suivantes par un modèle Jinja dans `op_kwargs` : `"{{ ti.xcom_pull(task_ids='transformer') }}"`. Airflow le remplace, au moment de l'exécution, par la valeur que `transformer` a retournée.
+
+### Le travail Airflow du cours — `orchestration/dag_travail_airflow.py`
+
+Un second DAG, `travail_airflow`, reprend l'exercice du cours : T1 (`BashOperator`, démarrage), T2 (`PythonOperator` : `imprimer()` appelle `collecter()`, qui retourne « Travail terminée ») et T3 (`BashOperator`, fin), en séquence avec `set_downstream` et `set_upstream`. Il n'a pas d'horaire : on le lance à la main. La comparaison d'Airflow, Prefect, Luigi et NiFi demandée par le même travail est dans [Orchestration](orchestration.md).
 
 ### Les étapes — `orchestration/etapes.py`
 
@@ -590,6 +600,7 @@ Ce module ne dépend pas d'Airflow : ce sont des fonctions Python ordinaires, te
 | `lire_dernier_brut(prefixe)` | Relit le fichier brut le plus récent d'une source ; lève `ErreurEtape` s'il n'y en a aucun |
 | `lire_centrales()` | Désérialise les centrales du dernier brut en objets `Centrale` |
 | `lire_consolide(chemin_csv)` | Relit le CSV consolidé, avec la colonne `date` au bon type |
+| `identifiants_aws()` | True si boto3 trouve des identifiants ; une source d'identifiants en panne compte comme aucune |
 | `extraire()`, `transformer()`, `charger(chemin_csv)`, `dessiner(chemin_csv)`, `publier_aws(chemin_csv)`, `diffuser()`, `consommer()` | Une fonction par tâche |
 
 Deux conventions relient les étapes à Airflow :
@@ -630,14 +641,14 @@ docker compose --profile airflow up -d --build   # premier lancement : construit
 docker compose logs -f airflow                   # attendre « Airflow is ready »
 ```
 
-1. Ouvrir http://localhost:8080 : le DAG `observatoire_hydro_quebec` apparaît, en pause.
+1. Ouvrir http://localhost:8080 : les DAG `observatoire_hydro_quebec` et `travail_airflow` apparaissent, en pause.
 2. L'activer avec l'interrupteur, puis le lancer avec le bouton ▶ (*Trigger*).
-3. La vue *Graph* montre les sept tâches qui passent au vert l'une après l'autre ; `publier_aws` reste rose (sautée) sans session Learner Lab.
+3. La vue *Graph* montre les neuf tâches qui passent au vert l'une après l'autre ; `publier_aws` reste rose (sautée) sans session Learner Lab, et `fin` s'exécute quand même.
 4. Un clic sur une tâche, puis *Logs*, affiche le même journal que `python mod_main.py`.
 
 Les identifiants AWS sont relus à chaque exécution : après *Start Lab*, recopier les identifiants dans `~/.aws/credentials`, et la tâche `publier_aws` les verra au prochain lancement, sans redémarrer Airflow.
 
 ### Tests
 
-`tests/test_orchestration.py` teste chaque étape avec `monkeypatch`, sans Airflow. Le dernier test, qui vérifie l'ordre des tâches et les nouveaux essais, ne tourne que si Airflow est installé : il est sauté en CI et sur le poste Windows, et passe dans un environnement où Airflow 3.3.2 est installé. Le DAG complet a aussi été exécuté de bout en bout avec `airflow dags test`.
+`tests/test_orchestration.py` teste chaque étape avec `monkeypatch`, sans Airflow. Les trois derniers tests, qui vérifient l'ordre des tâches des deux DAG, les nouveaux essais, la règle de la tâche `fin` et les fonctions `collecter()` et `imprimer()`, ne tournent que si Airflow est installé : ils sont sautés en CI et sur le poste Windows, et passent dans un environnement où Airflow 3.3.2 est installé. Les deux DAG ont aussi été exécutés de bout en bout avec `airflow dags test`.
 

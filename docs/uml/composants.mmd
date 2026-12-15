@@ -11,6 +11,7 @@ flowchart TB
     end
     subgraph orchestration["«package» orchestration"]
         DG["dag_observatoire<br/>DAG Airflow"]
+        DT["dag_travail_airflow<br/>exercice T1 → T2 → T3"]
         ET["etapes<br/>une fonction par tâche"]
     end
     subgraph nuage["«package» nuage"]

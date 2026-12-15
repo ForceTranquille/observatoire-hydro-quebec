@@ -108,9 +108,17 @@ def dessiner(chemin_csv):
     return [str(chemin) for chemin in generer_graphiques(lire_consolide(chemin_csv))]
 
 
+def identifiants_aws():
+    """True si boto3 trouve des identifiants AWS ; une source d'identifiants en panne compte comme aucune."""
+    try:
+        return boto3.Session().get_credentials() is not None
+    except BotoCoreError:
+        return False
+
+
 def publier_aws(chemin_csv):
     """ETL sur AWS (S3, Glue, Athena) ; False sans identifiants, c'est-à-dire sans session Learner Lab."""
-    if boto3.Session().get_credentials() is None:
+    if not identifiants_aws():
         log.info("AWS : aucun identifiant trouvé, ETL sur AWS sauté")
         return False
 

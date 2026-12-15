@@ -116,6 +116,7 @@ flowchart TB
     end
     subgraph orchestration["«package» orchestration"]
         DG["dag_observatoire<br/>DAG Airflow"]
+        DT["dag_travail_airflow<br/>exercice T1 → T2 → T3"]
         ET["etapes<br/>une fonction par tâche"]
     end
     subgraph nuage["«package» nuage"]
@@ -160,7 +161,7 @@ Image : [`uml/composants.png`](uml/composants.png)
 
 ## 3. Modules et fonctions
 
-Le projet est écrit en fonctions plutôt qu'en classes : chaque module est représenté ici comme une classe UML avec le stéréotype «module», et ses fonctions publiques comme des opérations. Les vraies classes sont la `Centrale` (un `NamedTuple`) et les trois exceptions du projet, qui héritent d'`Exception` : `ErreurCollecte` pour la collecte, `ErreurAWS` pour le nuage et `ErreurEtape` pour les tâches Airflow. Le module `dag_observatoire` porte le stéréotype «DAG Airflow» : Airflow le lit pour connaître les tâches, et chacune appelle une fonction du module `etapes`.
+Le projet est écrit en fonctions plutôt qu'en classes : chaque module est représenté ici comme une classe UML avec le stéréotype «module», et ses fonctions publiques comme des opérations. Les vraies classes sont la `Centrale` (un `NamedTuple`) et les trois exceptions du projet, qui héritent d'`Exception` : `ErreurCollecte` pour la collecte, `ErreurAWS` pour le nuage et `ErreurEtape` pour les tâches Airflow. Les modules `dag_observatoire` et `dag_travail_airflow` portent le stéréotype «DAG Airflow» : Airflow les lit pour connaître les tâches. Le premier encadre ses tâches Python, qui appellent chacune une fonction du module `etapes`, entre deux tâches Bash ; le second est l'exercice T1 → T2 → T3 du cours.
 
 ```mermaid
 classDiagram
@@ -322,8 +323,20 @@ classDiagram
     Exception <|-- ErreurEtape
     class dag_observatoire {
         «DAG Airflow»
-        +observatoire_hydro_quebec() DAG
+        +debut BashOperator
+        +extraire() · transformer() str
+        +charger(chemin_csv) · dessiner(chemin_csv)
+        +publier_aws(chemin_csv)
+        +diffuser() · consommer()
+        +fin BashOperator
         +sauter_si(rien_a_faire, raison)
+    }
+    class dag_travail_airflow {
+        «DAG Airflow»
+        +tache1 BashOperator
+        +collecter() str
+        +imprimer() str
+        +tache3 BashOperator
     }
     dag_observatoire ..> etapes : une tâche par fonction
     etapes ..> ErreurEtape : lève

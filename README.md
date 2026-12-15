@@ -10,7 +10,7 @@ La demande d'Hydro-Québec aux 15 minutes, la température heure par heure et la
 [![Python 3.11+](https://img.shields.io/badge/Python-3.11%2B-3776AB?logo=python&logoColor=white)](https://www.python.org)
 [![pandas 3](https://img.shields.io/badge/pandas-3-150458?logo=pandas&logoColor=white)](https://pandas.pydata.org)
 [![Beautiful Soup](https://img.shields.io/badge/scraping-Beautiful_Soup-4B8BBE)](https://www.crummy.com/software/BeautifulSoup/)
-[![Tests](https://img.shields.io/badge/tests-190-2EA44F?logo=pytest&logoColor=white)](#qualité)
+[![Tests](https://img.shields.io/badge/tests-193-2EA44F?logo=pytest&logoColor=white)](#qualité)
 [![Sources](https://img.shields.io/badge/sources-3_ouvertes-0B3D6B)](#les-trois-sources)
 [![SQL](https://img.shields.io/badge/SQL-PostgreSQL_16-4169E1?logo=postgresql&logoColor=white)](docs/guide-technique.md#9-persistance-sql-et-nosql)
 [![NoSQL](https://img.shields.io/badge/NoSQL-MongoDB_7-47A248?logo=mongodb&logoColor=white)](docs/guide-technique.md#9-persistance-sql-et-nosql)
@@ -87,7 +87,7 @@ Le processus a été décrit avant d'écrire le code, comme le demande l'énonc�
 | **Graphiques** | Redessine les trois graphiques du README à partir du dernier tableau, en image fixe (PNG) et en animation (GIF) où les courbes se tracent pas à pas. Une erreur de tracé ne fait jamais échouer la collecte. |
 | **Résilience** | Si une source ne répond pas, le pipeline se rabat sur son dernier fichier brut et continue. |
 | **Automatisation** | Une seule commande, un code de sortie, un journal, et une exécution planifiée toutes les 6 heures. |
-| **Orchestration avec Airflow** | Un DAG de sept tâches (extraire, transformer, charger, dessiner, publier sur AWS, diffuser et consommer le flux Kafka) planifié toutes les 6 heures, avec nouvel essai automatique et suivi dans l'interface web d'Airflow. |
+| **Orchestration avec Airflow** | Un DAG de neuf tâches, des opérateurs Bash et Python (début, extraire, transformer, charger, dessiner, publier sur AWS, diffuser et consommer le flux Kafka, fin), planifié toutes les 6 heures, avec nouvel essai automatique et suivi dans l'interface web d'Airflow. Un second DAG reprend le travail Airflow du cours (T1 → T2 → T3). |
 
 ## Premiers résultats
 
@@ -135,7 +135,7 @@ Un découpage ETL strict : chaque module a une seule responsabilité. La collect
 | **Flux** | `flux/producteur.py`, `flux/consommateur.py` | Producteur et consommateur Kafka, découplés par un sujet. |
 | **Persistance** | `persistance.py` | PostgreSQL et MongoDB, écritures idempotentes. |
 | **Modèle** | `modele.py` | La classe `Centrale`, un `NamedTuple` sérialisé en JSON et désérialisé à la lecture. |
-| **DAG Airflow** | `orchestration/etapes.py`, `orchestration/dag_observatoire.py` | Les étapes du pipeline en tâches indépendantes, qui se passent les données par les fichiers. |
+| **DAG Airflow** | `orchestration/etapes.py`, `orchestration/dag_observatoire.py`, `orchestration/dag_travail_airflow.py` | Les étapes du pipeline en tâches indépendantes, qui se passent les données par les fichiers. |
 | **Orchestration** | `mod_main.py`, `pipeline.py`, `journal.py`, `config.py`, `affichage.py`, `graphiques.py` | Point d'entrée unique, journal, paramètres, résumé et graphiques. |
 
 ```
@@ -250,16 +250,16 @@ La conception est documentée par six diagrammes UML, réunis avec leurs explica
 
 | | |
 |---|---|
-| **Tests unitaires** | 181 tests `pytest`, un fichier par module. Les réponses HTTP sont simulées avec `monkeypatch`, MongoDB avec `mongomock`, AWS avec `moto`, Kafka avec de faux producteurs et consommateurs. Les tests PostgreSQL utilisent le vrai serveur de Docker, dans un schéma temporaire supprimé après chaque test. |
+| **Tests unitaires** | 184 tests `pytest`, un fichier par module. Les réponses HTTP sont simulées avec `monkeypatch`, MongoDB avec `mongomock`, AWS avec `moto`, Kafka avec de faux producteurs et consommateurs. Les tests PostgreSQL utilisent le vrai serveur de Docker, dans un schéma temporaire supprimé après chaque test. |
 | **Données réelles figées** | 6 tests sur une vraie réponse d'Hydro-Québec, versionnée dans `tests/donnees/` pour rester reproductible. |
-| **Intégration continue** | À chaque push : `flake8`, les 187 tests contre un vrai PostgreSQL et la construction de l'image Docker, sur GitHub Actions. Le rapport de tests est publié comme livrable. |
+| **Intégration continue** | À chaque push : `flake8`, les 190 tests contre un vrai PostgreSQL et la construction de l'image Docker, sur GitHub Actions. Le rapport de tests est publié comme livrable. |
 | **Intégration** | 3 tests sur les sources en direct, marqués `integration` et exclus par défaut. |
 | **Cas réels** | Chaque difficulté observée a son test : l'espace insécable de Wikipédia, la chute du 11 décembre, le trou de 36 heures, une source en panne avec et sans fichier de secours, un graphique qui plante. |
 | **Résilience** | Code de sortie 0 ou 1, journal à quatre niveaux, repli sur le dernier fichier brut quand une source ne répond pas. |
 
 ```powershell
 pip install -r requirements-dev.txt               # outils de test
-pytest -q                                        # 187 tests, sans Internet (6 demandent PostgreSQL, 1 demande Airflow)
+pytest -q                                        # 190 tests, sans Internet (6 demandent PostgreSQL, 3 demandent Airflow)
 pytest -q -m integration                         # 3 tests, sources en direct
 ```
 
@@ -335,6 +335,7 @@ Le livrable du pipeline est un tableau horaire consolidé. Un exemple réel est 
 - [Besoins en données](docs/besoins-donnees.md) : domaine, thème, sources retenues et écartées.
 - [Approche 2](docs/approche2-agent-ia.md) : essais de collecte avec un agent IA, comparés au code Python.
 - [Éthique et conformité](docs/ethique-collecte.md) : règles appliquées par le code et verdicts observés.
+- [Orchestration](docs/orchestration.md) : comparaison d'Airflow, Prefect, Luigi et NiFi, et le travail Airflow du cours.
 - [Guide technique](docs/guide-technique.md) : format de chaque source, rôle de chaque module et de chaque fonction, contrôle de qualité, consolidation, résilience, graphiques, journal et tests.
 - [Conception](docs/conception.md) : l'architecture ETL et les six diagrammes UML, chacun avec son explication.
 - [Le cours et le TP](docs/cours-et-tp.md) : chaque notion vue en classe, séance par séance, et où elle se trouve dans le projet.
@@ -352,10 +353,10 @@ Le livrable du pipeline est un tableau horaire consolidé. Un exemple réel est 
 - [x] Collecte en flux avec Kafka : producteur, sujet, consommateur
 - [x] Image Docker du pipeline et chaîne CI en six étapes avec GitHub Actions
 - [x] ETL sur AWS : S3 en entrée, crawler Glue, requête Athena, S3 en sortie
-- [x] 190 tests sur trois niveaux, conception UML
+- [x] 193 tests sur trois niveaux, conception UML
 - [x] Documents de l'énoncé : workflow, besoins en données, approche 2, éthique
 - [x] Pauses aléatoires de 13, 15 ou 18 s entre deux requêtes vers le même site
-- [x] Orchestration avec Airflow : DAG de sept tâches, planifié toutes les 6 heures
+- [x] Orchestration avec Airflow : DAG de neuf tâches planifié toutes les 6 heures, travail Airflow du cours, comparaison Airflow, Prefect, Luigi et NiFi
 - [ ] Modèle de prévision de la demande (cours suivant)
 
 ## Auteur
