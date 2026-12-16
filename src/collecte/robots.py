@@ -4,7 +4,7 @@ from urllib.robotparser import RobotFileParser
 
 import requests
 
-from src.config import TIMEOUT_SECONDES, USER_AGENT
+from src.commun.config import TIMEOUT_SECONDES, USER_AGENT
 
 
 log = logging.getLogger(__name__)
@@ -47,8 +47,8 @@ def peut_collecter(url, agent=USER_AGENT):
 
 
 if __name__ == "__main__":
-    from src.config import URL_CENTRALES
-    from src.journal import configurer_journal
+    from src.commun.config import URL_CENTRALES
+    from src.commun.journal import configurer_journal
 
     configurer_journal()
     peut_collecter(URL_CENTRALES)

@@ -25,8 +25,8 @@ from pathlib import Path
 import boto3
 from botocore.exceptions import BotoCoreError, ClientError
 
-from src.config import AWS_REGION, RACINE, S3_ENTREE, S3_SORTIE
-from src.etl_aws import DOSSIER_ATHENA, piste_pour_erreur_aws
+from src.cloud.etl_aws import DOSSIER_ATHENA, piste_pour_erreur_aws
+from src.commun.config import AWS_REGION, RACINE, S3_ENTREE, S3_SORTIE
 
 
 log = logging.getLogger(__name__)

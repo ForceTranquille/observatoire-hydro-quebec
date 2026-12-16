@@ -2,7 +2,7 @@ import logging
 
 import pandas as pd
 
-from src.fusion import ajouter_taux_utilisation, demande_par_heure, fusionner
+from src.traitement.fusion import ajouter_taux_utilisation, demande_par_heure, fusionner
 
 
 # Les vraies valeurs du 11 décembre 2026 : une heure complète, puis une heure incomplète

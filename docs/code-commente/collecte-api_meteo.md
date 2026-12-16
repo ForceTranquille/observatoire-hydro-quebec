@@ -12,13 +12,13 @@ import logging
 import requests
 
 from src.collecte.erreurs import journaliser_erreur
-from src.config import PARAMS_METEO, TIMEOUT_SECONDES, URL_METEO
+from src.commun.config import PARAMS_METEO, TIMEOUT_SECONDES, URL_METEO
 ```
 
 - **1** · Le module de journalisation.
 - **3** · requests, pour les requêtes HTTP.
 - **5** · Importe journaliser\_erreur, partagée par les trois modules de collecte : elle écrit l'erreur dans le journal et retourne l'ErreurCollecte à lever.
-- **6** · Les paramètres de la source météo, définis dans config.py.
+- **6** · Les paramètres de la source météo, définis dans commun/config.py.
 
 ### Constantes et réglages · ligne 9
 
@@ -96,7 +96,7 @@ def telecharger_meteo(url=URL_METEO, params=PARAMS_METEO, timeout=TIMEOUT_SECOND
 
 ```python
 if __name__ == "__main__":
-    from src.journal import configurer_journal
+    from src.commun.journal import configurer_journal
 
     configurer_journal()
     donnees = telecharger_meteo()

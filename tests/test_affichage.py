@@ -2,7 +2,7 @@ import pandas as pd
 
 import logging
 
-from src.affichage import (
+from src.sortie.affichage import (
     GestionnaireConsole,
     afficher_ligne,
     afficher_resume,
@@ -11,8 +11,8 @@ from src.affichage import (
     formater_nombre,
     longueur_barre,
 )
-from src.modele import Centrale
-from src.transformation import ajouter_colonnes_calendrier
+from src.commun.modele import Centrale
+from src.traitement.transformation import ajouter_colonnes_calendrier
 
 
 def creer_df():

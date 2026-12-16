@@ -10,7 +10,7 @@ URL_DEMANDE = "https://www.hydroquebec.com/data/documents-donnees/donnees-ouvert
 TIMEOUT_SECONDES = 30
 
 # Chemins du projet, calculés à partir de l'emplacement de ce fichier
-RACINE = Path(__file__).resolve().parent.parent
+RACINE = Path(__file__).resolve().parents[2]  # src/commun/config.py -> racine du projet
 DOSSIER_RAW = RACINE / "data" / "raw"
 DOSSIER_PROCESSED = RACINE / "data" / "processed"
 DOSSIER_LOGS = RACINE / "logs"

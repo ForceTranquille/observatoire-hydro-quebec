@@ -11,7 +11,7 @@ import logging
 from kafka import KafkaProducer
 from kafka.errors import KafkaError
 
-from src.config import KAFKA_SERVEURS, SUJET_DEMANDE
+from src.commun.config import KAFKA_SERVEURS, SUJET_DEMANDE
 
 
 log = logging.getLogger(__name__)

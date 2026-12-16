@@ -100,7 +100,7 @@ Image : [`uml/cas-utilisation.png`](uml/cas-utilisation.png)
 
 ## 2. Composants et packages
 
-Les modules regroupés par rôle. Le pipeline dépend de tous les autres ; seul le package `orchestration` dépend de lui, car les tâches du DAG Airflow réutilisent ses étapes `extraire()` et `transformer()`. Tous lisent leurs paramètres dans `config`, et les trois modules de collecte partagent la même exception.
+Chaque package est un dossier de `src/`, nommé d'après son étape du pipeline. Le pipeline dépend de tous les autres ; seul le package `orchestration` dépend de lui, car les tâches du DAG Airflow réutilisent ses étapes `extraire()` et `transformer()`. Tous lisent leurs paramètres dans `config`, et les trois modules de collecte partagent la même exception.
 
 ```mermaid
 flowchart TB
@@ -119,7 +119,7 @@ flowchart TB
         DT["dag_travail_airflow<br/>exercice T1 → T2 → T3"]
         ET["etapes<br/>une fonction par tâche"]
     end
-    subgraph nuage["«package» nuage"]
+    subgraph cloud["«package» cloud"]
         AW["etl_aws<br/>S3 · Glue · Athena"]
     end
     subgraph flux["«package» flux"]
@@ -131,14 +131,18 @@ flowchart TB
         QA["qualite"]
         FU["fusion"]
     end
-    subgraph soutien["«package» soutien"]
-        ST["stockage"]
-        JO["journal"]
+    subgraph stockage["«package» stockage"]
+        ST["fichiers<br/>brut JSON · CSV"]
+        PE["bases<br/>SQL · NoSQL"]
+    end
+    subgraph sortie["«package» sortie"]
         AF["affichage"]
         GR["graphiques"]
-        MO["modele<br/>Centrale"]
-        PE["persistance<br/>SQL · NoSQL"]
+    end
+    subgraph commun["«package» commun"]
         CF["config"]
+        JO["journal"]
+        MO["modele<br/>Centrale"]
     end
 
     P --> AD & AM & SC
@@ -213,7 +217,7 @@ classDiagram
         +fusionner(demande_horaire, meteo) DataFrame
         +ajouter_taux_utilisation(df, capacite_mw) DataFrame
     }
-    class stockage {
+    class fichiers {
         «module»
         +formater_date_fichier(moment) str
         +sauvegarder_json(donnees, dossier, prefixe, moment) Path
@@ -240,7 +244,7 @@ classDiagram
     }
     class NamedTuple
     NamedTuple <|-- Centrale
-    class persistance {
+    class bases {
         «module»
         +vers_enregistrements(df) list
         +connecter_sql(parametres) Connection
@@ -264,7 +268,7 @@ classDiagram
     class ErreurAWS
     Exception <|-- ErreurAWS
     etl_aws ..> ErreurAWS : lève
-    etl_aws ..> stockage
+    etl_aws ..> fichiers
     class producteur {
         «module»
         +creer_producteur(serveurs) KafkaProducer
@@ -299,13 +303,13 @@ classDiagram
     pipeline ..> transformation
     pipeline ..> qualite
     pipeline ..> fusion
-    pipeline ..> stockage
+    pipeline ..> fichiers
     pipeline ..> graphiques
-    pipeline ..> persistance
+    pipeline ..> bases
     pipeline ..> producteur
-    consommateur ..> persistance
+    consommateur ..> bases
     scraping_centrales ..> Centrale : crée
-    persistance ..> Centrale : enregistre
+    bases ..> Centrale : enregistre
     pipeline ..> ErreurCollecte : rattrape
     class etapes {
         «module»
@@ -342,7 +346,7 @@ classDiagram
     dag_observatoire ..> etapes : une tâche par fonction
     etapes ..> ErreurEtape : lève
     etapes ..> pipeline : extraire · transformer
-    etapes ..> persistance : charger
+    etapes ..> bases : charger
     etapes ..> etl_aws : publier_aws
     etapes ..> producteur : diffuser
     etapes ..> consommateur : consommer
@@ -361,11 +365,11 @@ sequenceDiagram
     actor A as Analyste ou Planificateur
     participant P as pipeline
     participant C as collecte
-    participant S as stockage
+    participant S as fichiers
     participant Q as qualite
     participant F as fusion
     participant K as Kafka
-    participant B as persistance
+    participant B as bases
     participant G as graphiques
 
     A->>P: python mod_main.py

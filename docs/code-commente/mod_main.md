@@ -25,7 +25,7 @@ import sys
 
 from src import etl_aws
 from src.flux import consommateur
-from src.journal import configurer_journal
+from src.commun.journal import configurer_journal
 from src.pipeline import main as executer_pipeline
 ```
 

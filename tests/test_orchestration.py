@@ -6,10 +6,10 @@ import pandas as pd
 import pytest
 from botocore.exceptions import ClientError, CredentialRetrievalError
 
+from src.commun.modele import Centrale
 from src.orchestration import etapes
 from src.orchestration.etapes import ErreurEtape
-from src.modele import Centrale
-from src.stockage import sauvegarder_csv, sauvegarder_json
+from src.stockage.fichiers import sauvegarder_csv, sauvegarder_json
 
 
 FICHIER_REEL = Path(__file__).parent / "donnees" / "demande_reelle.json"

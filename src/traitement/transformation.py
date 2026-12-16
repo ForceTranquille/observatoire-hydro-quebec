@@ -63,10 +63,10 @@ def meteo_vers_dataframe(donnees):
     return df.sort_values("date").reset_index(drop=True)
 
 if __name__ == "__main__":
-    from src.affichage import afficher_resume
-    from src.config import DOSSIER_RAW
-    from src.stockage import lire_json
-    from src.journal import configurer_journal
+    from src.sortie.affichage import afficher_resume
+    from src.commun.config import DOSSIER_RAW
+    from src.stockage.fichiers import lire_json
+    from src.commun.journal import configurer_journal
 
     configurer_journal()
     # On repart du dernier fichier brut, sans retélécharger

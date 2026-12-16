@@ -6,9 +6,9 @@ import pytest
 
 from src import pipeline
 from src.collecte.erreurs import ErreurCollecte
-from src.modele import Centrale
+from src.commun.modele import Centrale
 from src.pipeline import collecter, main
-from src.stockage import sauvegarder_json
+from src.stockage.fichiers import sauvegarder_json
 
 
 def panne():

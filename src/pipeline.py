@@ -4,7 +4,7 @@ import time
 
 import pandas as pd
 
-from src.affichage import (
+from src.sortie.affichage import (
     GestionnaireConsole,
     afficher_bilan,
     afficher_entete,
@@ -20,16 +20,16 @@ from src.collecte.api_demande import telecharger_demande
 from src.collecte.api_meteo import telecharger_meteo
 from src.collecte.erreurs import ErreurCollecte
 from src.collecte.scraping_centrales import extraire_centrales, telecharger_page
-from src.config import DOSSIER_LOGS, DOSSIER_PROCESSED, DOSSIER_RAW, KAFKA_SERVEURS
+from src.commun.config import DOSSIER_LOGS, DOSSIER_PROCESSED, DOSSIER_RAW, KAFKA_SERVEURS
+from src.commun.journal import configurer_journal
+from src.commun.modele import Centrale, capacite_totale
 from src.flux.producteur import diffuser_demande
-from src.fusion import ajouter_taux_utilisation, demande_par_heure, fusionner
-from src.graphiques import generer_graphiques
-from src.journal import configurer_journal
-from src.modele import Centrale, capacite_totale
-from src.persistance import enregistrer_dans_les_bases
-from src.qualite import controler_qualite
-from src.stockage import dernier_fichier, lire_json, sauvegarder_csv, sauvegarder_json
-from src.transformation import ajouter_colonnes_calendrier, extraire_mesures, meteo_vers_dataframe, vers_dataframe
+from src.sortie.graphiques import generer_graphiques
+from src.stockage.bases import enregistrer_dans_les_bases
+from src.stockage.fichiers import dernier_fichier, lire_json, sauvegarder_csv, sauvegarder_json
+from src.traitement.fusion import ajouter_taux_utilisation, demande_par_heure, fusionner
+from src.traitement.qualite import controler_qualite
+from src.traitement.transformation import ajouter_colonnes_calendrier, extraire_mesures, meteo_vers_dataframe, vers_dataframe
 
 
 log = logging.getLogger(__name__)

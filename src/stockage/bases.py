@@ -14,7 +14,7 @@ import psycopg
 from pymongo import MongoClient
 from pymongo.errors import PyMongoError
 
-from src.config import MONGODB_BASE, MONGODB_URI, POSTGRES
+from src.commun.config import MONGODB_BASE, MONGODB_URI, POSTGRES
 
 
 log = logging.getLogger(__name__)
@@ -204,7 +204,7 @@ def enregistrer_dans_les_bases(df, centrales, parametres_sql=POSTGRES, base_nosq
 
 
 if __name__ == "__main__":
-    from src.journal import configurer_journal
+    from src.commun.journal import configurer_journal
 
     configurer_journal()
     print(lire_sql(

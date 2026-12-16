@@ -3,7 +3,7 @@ import logging
 import requests
 
 from src.collecte.erreurs import journaliser_erreur
-from src.config import PARAMS_METEO, TIMEOUT_SECONDES, URL_METEO
+from src.commun.config import PARAMS_METEO, TIMEOUT_SECONDES, URL_METEO
 
 
 log = logging.getLogger(__name__)
@@ -44,7 +44,7 @@ def telecharger_meteo(url=URL_METEO, params=PARAMS_METEO, timeout=TIMEOUT_SECOND
 
 
 if __name__ == "__main__":
-    from src.journal import configurer_journal
+    from src.commun.journal import configurer_journal
 
     configurer_journal()
     donnees = telecharger_meteo()

@@ -14,7 +14,7 @@ flowchart TB
         DT["dag_travail_airflow<br/>exercice T1 → T2 → T3"]
         ET["etapes<br/>une fonction par tâche"]
     end
-    subgraph nuage["«package» nuage"]
+    subgraph cloud["«package» cloud"]
         AW["etl_aws<br/>S3 · Glue · Athena"]
     end
     subgraph flux["«package» flux"]
@@ -26,14 +26,18 @@ flowchart TB
         QA["qualite"]
         FU["fusion"]
     end
-    subgraph soutien["«package» soutien"]
-        ST["stockage"]
-        JO["journal"]
+    subgraph stockage["«package» stockage"]
+        ST["fichiers<br/>brut JSON · CSV"]
+        PE["bases<br/>SQL · NoSQL"]
+    end
+    subgraph sortie["«package» sortie"]
         AF["affichage"]
         GR["graphiques"]
-        MO["modele<br/>Centrale"]
-        PE["persistance<br/>SQL · NoSQL"]
+    end
+    subgraph commun["«package» commun"]
         CF["config"]
+        JO["journal"]
+        MO["modele<br/>Centrale"]
     end
 
     P --> AD & AM & SC

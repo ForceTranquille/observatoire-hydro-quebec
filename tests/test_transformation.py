@@ -2,7 +2,7 @@ import logging
 
 import pandas as pd
 
-from src.transformation import ajouter_colonnes_calendrier, extraire_mesures, meteo_vers_dataframe, vers_dataframe
+from src.traitement.transformation import ajouter_colonnes_calendrier, extraire_mesures, meteo_vers_dataframe, vers_dataframe
 
 DONNEES = {
     "nbDateAvecData": 2,

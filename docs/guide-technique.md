@@ -28,9 +28,29 @@ Chaque exécution de `python mod_main.py` (ou `python -m src.pipeline`) :
 
 Deux autres commandes complètent le pipeline : `python mod_main.py consommer` lit le flux Kafka, et `python mod_main.py aws` publie le CSV sur AWS. Airflow enchaîne toutes ces étapes toutes les 6 heures, sous forme de tâches ([section 17](#17-orchestration-avec-airflow)).
 
+### Organisation du code
+
+Le code de `src/` est rangé en packages qui suivent les étapes du pipeline. Le nom du dossier dit à quelle étape appartient un module :
+
+```
+src/
+├── collecte/        extraction : api_demande, api_meteo, scraping_centrales, robots, erreurs
+├── traitement/      transformation, qualite, fusion
+├── stockage/        chargement : fichiers (zone brute JSON, CSV consolidé), bases (PostgreSQL, MongoDB)
+├── flux/            collecte en flux avec Kafka : producteur, consommateur
+├── cloud/           etl_aws : S3, crawler Glue, Athena
+├── sortie/          affichage (console), graphiques
+├── commun/          config, journal, modele : partagés par tous les autres
+├── orchestration/   les DAG Airflow et leurs étapes
+├── pipeline.py      enchaîne les étapes pour python mod_main.py
+└── demarrage.py     python mod_main.py demarrer
+```
+
+`commun` ne dépend d'aucun autre package : tous peuvent s'en servir sans risque d'import circulaire. Les packages d'étapes restent indépendants les uns des autres, sauf là où une étape a besoin d'une autre (`flux` range ses messages avec `stockage`, `cloud` relit le CSV avec `stockage`), et seuls `pipeline.py` et `orchestration` les assemblent tous.
+
 ## 2. Configuration
 
-Tout ce qui peut changer est regroupé dans `src/config.py`. Aucune autre partie du code ne contient d'URL ni de chemin.
+Tout ce qui peut changer est regroupé dans `src/commun/config.py`. Aucune autre partie du code ne contient d'URL ni de chemin.
 
 | Constante | Valeur | Rôle |
 |---|---|---|
@@ -39,7 +59,7 @@ Tout ce qui peut changer est regroupé dans `src/config.py`. Aucune autre partie
 | `URL_CENTRALES` | Liste des centrales hydroélectriques au Québec, Wikipédia | Source 2 |
 | `USER_AGENT` | Nom du projet et moyen de contact | Identification auprès des sites |
 | `TIMEOUT_SECONDES` | 30 | Délai maximal d'une requête |
-| `RACINE` | Calculée depuis l'emplacement de `config.py` | Chemins valides sur n'importe quel ordinateur |
+| `RACINE` | Calculée depuis l'emplacement de `commun/config.py` | Chemins valides sur n'importe quel ordinateur |
 | `DOSSIER_RAW`, `DOSSIER_PROCESSED`, `DOSSIER_LOGS` | `data/raw`, `data/processed`, `logs` | Emplacements des fichiers |
 | `SEUIL_VARIATION_MW` | 2 000 | Seuil des variations brusques |
 | `DOSSIER_CAPTURES` | `docs/captures` | Graphiques du README |
@@ -147,7 +167,7 @@ Politique de prudence :
 
 Chaque ligne devient un objet `Centrale`. Les lignes incomplètes et les puissances illisibles sont ignorées et comptées dans le journal.
 
-### 3.4 Le modèle objet — `modele.py`
+### 3.4 Le modèle objet — `commun/modele.py`
 
 `Centrale` est une classe `NamedTuple` : des attributs nommés et typés, et un objet immuable une fois créé.
 
@@ -163,7 +183,7 @@ Le pipeline fait l'aller-retour complet : `telecharger_centrales()` sérialise l
 
 ## 4. Zone brute et chargement
 
-`src/stockage.py`
+`src/stockage/fichiers.py`
 
 | Fonction | Rôle |
 |---|---|
@@ -186,7 +206,7 @@ Deux collectes dans la même minute portent le même nom : la seconde remplace l
 
 ## 5. Transformation
 
-`src/transformation.py`
+`src/traitement/transformation.py`
 
 | Fonction | Entrée | Sortie |
 |---|---|---|
@@ -203,7 +223,7 @@ Points d'attention :
 
 ## 6. Contrôle de qualité
 
-`src/qualite.py`
+`src/traitement/qualite.py`
 
 | Fonction | Règle | Traitement |
 |---|---|---|
@@ -231,7 +251,7 @@ Points d'attention :
 
 ## 7. Consolidation
 
-`src/fusion.py`
+`src/traitement/fusion.py`
 
 | Fonction | Rôle |
 |---|---|
@@ -285,7 +305,7 @@ Seule `ErreurCollecte` est rattrapée. Une erreur de programmation n'est pas mas
 
 ## 9. Persistance SQL et NoSQL
 
-`src/persistance.py` · `docker-compose.yml` · `.env.example`
+`src/stockage/bases.py` · `docker-compose.yml` · `.env.example`
 
 Après le CSV, le tableau horaire et les centrales sont enregistrés dans deux bases, pour montrer les deux grandes familles. Les deux serveurs tournent dans Docker.
 
@@ -319,11 +339,11 @@ docker compose ps                # les deux services doivent être « healthy »
 python mod_main.py
 ```
 
-Les identifiants ne sont écrits nulle part dans le code : `config.py` les lit dans le fichier `.env` avec `python-dotenv`, et `docker-compose.yml` lit le même fichier. Seul le modèle `.env.example`, sans vrai mot de passe, est versionné. Les données survivent à un `docker compose down` grâce aux volumes nommés.
+Les identifiants ne sont écrits nulle part dans le code : `commun/config.py` les lit dans le fichier `.env` avec `python-dotenv`, et `docker-compose.yml` lit le même fichier. Seul le modèle `.env.example`, sans vrai mot de passe, est versionné. Les données survivent à un `docker compose down` grâce aux volumes nommés.
 
 ### Interroger les bases
 
-La requête de `python -m src.persistance`, sur les données réelles :
+La requête de `python -m src.stockage.bases`, sur les données réelles :
 
 ```sql
 SELECT jour_semaine, ROUND(AVG(demande_mw)) AS demande_moyenne, MAX(demande_mw) AS pointe
@@ -395,7 +415,7 @@ Le producteur et le consommateur reçoivent leurs objets Kafka en paramètre : l
 
 ## 11. Graphiques
 
-`src/graphiques.py`
+`src/sortie/graphiques.py`
 
 Après la sauvegarde du CSV, `main()` redessine les trois graphiques de la documentation dans `docs/captures/`, chacun en deux versions : une image fixe (PNG), pour le rapport et la présentation, et une animation (GIF), affichée dans le README, où la courbe se trace pas à pas. Les noms de fichiers ne changent pas : le README affiche donc toujours la dernière version.
 
@@ -425,7 +445,7 @@ Les graphiques sont un bonus. Si l'un d'eux plante, `main()` journalise l'erreur
 
 `matplotlib` utilise le moteur `Agg`, qui dessine dans des fichiers sans ouvrir de fenêtre. Il fonctionne donc aussi quand le Planificateur de tâches lance le pipeline sans que personne ne soit connecté.
 
-Pour redessiner sans recollecter, à partir du dernier CSV : `python -m src.graphiques`.
+Pour redessiner sans recollecter, à partir du dernier CSV : `python -m src.sortie.graphiques`.
 
 Sur GitHub, le README ne change qu'après un push des nouvelles images :
 
@@ -437,10 +457,10 @@ git push
 
 ## 12. Journalisation
 
-`src/journal.py` configure le logger racine une seule fois, au point d'entrée. Le fichier `logs/pipeline.log`, en UTF-8, reçoit tout à partir du niveau `INFO`, avec le format :
+`src/commun/journal.py` configure le logger racine une seule fois, au point d'entrée. Le fichier `logs/pipeline.log`, en UTF-8, reçoit tout à partir du niveau `INFO`, avec le format :
 
 ```
-2026-12-14 10:25:41 | WARNING | src.qualite              | Variation brusque de -4547 MW le 11/12 à 10:45 (seuil : 2000 MW)
+2026-12-14 10:25:41 | WARNING | src.traitement.qualite              | Variation brusque de -4547 MW le 11/12 à 10:45 (seuil : 2000 MW)
 ```
 
 | Niveau | Usage |
@@ -454,7 +474,7 @@ Les créneaux vides d'Hydro-Québec sont un comportement normal de la source : i
 
 ### La console du pipeline
 
-`python mod_main.py` branche le journal sur `GestionnaireConsole` (`affichage.py`, avec la bibliothèque `rich`). La console ne montre pas le journal ligne par ligne : un bandeau, les six étapes numérotées, une ligne `OK`, `WARN` ou `ERR` par résultat, le bilan, puis les tableaux de résultats. Les avertissements et les erreurs du journal s'affichent comme des lignes `WARN` et `ERR` à l'étape où ils surviennent.
+`python mod_main.py` branche le journal sur `GestionnaireConsole` (`sortie/affichage.py`, avec la bibliothèque `rich`). La console ne montre pas le journal ligne par ligne : un bandeau, les six étapes numérotées, une ligne `OK`, `WARN` ou `ERR` par résultat, le bilan, puis les tableaux de résultats. Les avertissements et les erreurs du journal s'affichent comme des lignes `WARN` et `ERR` à l'étape où ils surviennent.
 
 ```
 ╭───────────────────────────────────────────────────────────────────────────────────────────────╮
@@ -483,7 +503,7 @@ Terminé en 23 s — Sources en direct : 2 sur 3 | Kafka : 84 mesures | Bases : 
 
 Suivent trois tableaux encadrés : les chiffres clés (période, moyenne, plus haute et plus basse demande, part de la capacité à la pointe, heures signalées), la demande moyenne par heure avec ses barres et ses deux pointes, et les cinq plus grandes centrales avec le total.
 
-| Fonction (`affichage.py`) | Rôle |
+| Fonction (`sortie/affichage.py`) | Rôle |
 |---|---|
 | `afficher_entete()` | Le bandeau, avec la version tirée de `src/__init__.py` |
 | `afficher_section(numero, total, nom)` | Ouvre une étape : `[3/6] Nom` |
@@ -502,12 +522,12 @@ Suivent trois tableaux encadrés : les chiffres clés (période, moyenne, plus h
 | `test_api_meteo.py` | 8 | Mêmes cas, paramètres envoyés, listes de longueurs différentes |
 | `test_robots.py` | 7 | Règles `Allow` / `Disallow`, 404, 403, site injoignable |
 | `test_scraping_centrales.py` | 17 | Nettoyage des nombres (6 cas paramétrés), choix du tableau, notes, ligne incomplète, refus du `robots.txt`, pause aléatoire et son ordre |
-| `test_stockage.py` | 11 | Noms datés, création des dossiers, aller-retour JSON et CSV, accents, dernier fichier |
+| `test_fichiers.py` | 11 | Noms datés, création des dossiers, aller-retour JSON et CSV, accents, dernier fichier |
 | `test_transformation.py` | 12 | Créneaux vides, types, tri, enrichissement, météo |
 | `test_qualite.py` | 14 | Doublons, chute du 11 décembre, trou de 36 heures, durée lisible, tri préalable |
 | `test_fusion.py` | 6 | Moyenne horaire, heures incomplètes, propagation de l'anomalie, jointure |
 | `test_modele.py` | 5 | Valeurs par défaut, aller-retour JSON, capacité totale |
-| `test_persistance.py` | 13 | Création des tables, mise à jour sans doublon en SQL et en NoSQL, contraintes `CHECK`, transaction annulée, base non configurée, panne d'une base |
+| `test_bases.py` | 13 | Création des tables, mise à jour sans doublon en SQL et en NoSQL, contraintes `CHECK`, transaction annulée, base non configurée, panne d'une base |
 | `test_pipeline.py` | 12 | Fichier de secours, provenance de chaque source, absence de secours, codes de sortie, graphiques en panne, accords au pluriel, trous du tableau horaire, sérialisation des centrales |
 | `test_flux.py` | 15 | Messages et clés, confirmation, Kafka absent ou en panne, rangement dans MongoDB, relecture sans doublon, offsets, commandes de `mod_main.py`, dont `aws` |
 | `test_etl_aws.py` | 17 | Buckets existants ou créés, dépôt sans BOM et remplacé, crawler prêt, en échec ou trop lent, requête Athena réussie ou refusée, chaîne complète, identifiants absents, piste selon l'erreur |
@@ -529,7 +549,7 @@ Les échantillons des tests unitaires reprennent des valeurs réelles, modifiée
 
 ### Couverture
 
-`pytest -q --cov` mesure les lignes de `src/` exécutées par les tests (configuration dans `.coveragerc`). En CI, avec un vrai PostgreSQL, le total est de 88 % ; sur un poste sans PostgreSQL ni Airflow, de 86 %. Les écarts viennent surtout de `pipeline.py` (affichage de `main()`, couvert par l'exécution réelle plutôt que par des tests), de `persistance.py` (chemins qui demandent un vrai PostgreSQL) et des deux DAG, chargés seulement quand Airflow est installé. Les blocs `if __name__ == "__main__":` sont exclus de la mesure.
+`pytest -q --cov` mesure les lignes de `src/` exécutées par les tests (configuration dans `.coveragerc`). En CI, avec un vrai PostgreSQL, le total est de 88 % ; sur un poste sans PostgreSQL ni Airflow, de 86 %. Les écarts viennent surtout de `pipeline.py` (affichage de `main()`, couvert par l'exécution réelle plutôt que par des tests), de `stockage/bases.py` (chemins qui demandent un vrai PostgreSQL) et des deux DAG, chargés seulement quand Airflow est installé. Les blocs `if __name__ == "__main__":` sont exclus de la mesure.
 
 ## 14. Docker et intégration continue
 
@@ -569,7 +589,7 @@ Le mot de passe du PostgreSQL de la chaîne est écrit en clair dans le fichier 
 
 ## 15. ETL sur AWS
 
-`src/etl_aws.py` · commande `python mod_main.py aws`
+`src/cloud/etl_aws.py` · commande `python mod_main.py aws`
 
 Le pipeline ETL vu en classe, sur AWS Academy Learner Lab :
 
@@ -657,8 +677,8 @@ Prérequis : session du lab démarrée (voyant vert) et Docker Desktop lancé. L
 | Démarrer Airflow (interface sur http://localhost:8080) | `docker compose --profile airflow up -d` |
 | Arrêter Airflow | `docker compose --profile airflow down` |
 | Installer les outils de test | `pip install -r requirements-dev.txt` |
-| Interroger la base SQL | `python -m src.persistance` |
-| Redessiner les graphiques seulement | `python -m src.graphiques` |
+| Interroger la base SQL | `python -m src.stockage.bases` |
+| Redessiner les graphiques seulement | `python -m src.sortie.graphiques` |
 | Code de sortie | `$LASTEXITCODE` |
 | Tous les tests sans Internet | `pytest -v` |
 | Tests d'intégration | `pytest -v -m integration` |
@@ -666,7 +686,7 @@ Prérequis : session du lab démarrée (voyant vert) et Docker Desktop lancé. L
 | Planifier toutes les 6 heures (`<projet>` = chemin complet du dossier) | `schtasks /Create /TN "Observatoire HQ - Collecte" /TR "<projet>\.venv\Scripts\python.exe <projet>\mod_main.py" /SC HOURLY /MO 6 /F` |
 | Supprimer la tâche | `schtasks /Delete /TN "Observatoire HQ - Collecte" /F` |
 
-Les modules gardent un bloc de test manuel, pratique pour le débogage : `python -m src.collecte.api_demande`, `python -m src.collecte.scraping_centrales`, `python -m src.qualite`.
+Les modules gardent un bloc de test manuel, pratique pour le débogage : `python -m src.collecte.api_demande`, `python -m src.collecte.scraping_centrales`, `python -m src.traitement.qualite`.
 
 ## 17. Orchestration avec Airflow
 
@@ -728,7 +748,7 @@ Pour la même raison, `pipeline.py` a été découpé en deux fonctions, `extrai
 
 ### Les bases de données
 
-Airflow ne remplace pas le code de persistance : la tâche `charger` appelle `enregistrer_dans_les_bases()` de `persistance.py`, qui écrit dans PostgreSQL avec **psycopg** et dans MongoDB avec **pymongo**, exactement comme le pipeline en ligne de commande. La tâche `consommer` utilise aussi pymongo, par `flux/consommateur.py`.
+Airflow ne remplace pas le code de persistance : la tâche `charger` appelle `enregistrer_dans_les_bases()` de `stockage/bases.py`, qui écrit dans PostgreSQL avec **psycopg** et dans MongoDB avec **pymongo**, exactement comme le pipeline en ligne de commande. La tâche `consommer` utilise aussi pymongo, par `flux/consommateur.py`.
 
 Airflow a besoin de sa propre base pour se souvenir des exécutions et de l'état des tâches. Elle tourne dans un conteneur PostgreSQL séparé, `airflow-postgres` : la base du projet ne contient que des données d'Hydro-Québec, et on peut effacer l'historique d'Airflow sans toucher aux données.
 
@@ -777,7 +797,7 @@ Les identifiants AWS sont relus à chaque exécution : après *Start Lab*, recop
 | **Fuseau `America/Toronto` demandé à Open-Meteo** | Sans lui, les heures seraient en UTC, décalées de 5 heures, et la fusion serait fausse sans aucun message d'erreur. |
 | **CSV en `utf-8-sig`** | La marque d'ordre des octets fait qu'Excel affiche correctement les accents. |
 | **PostgreSQL et MongoDB dans Docker** | Deux vrais serveurs, lancés par un seul `docker compose up -d`, avec des volumes nommés pour garder les données. Les contraintes `CHECK` de PostgreSQL refusent une demande négative ou une heure hors de 0 à 23. |
-| **Identifiants dans un `.env` non versionné** | `config.py` et `docker-compose.yml` lisent le même fichier `.env`. Seul le modèle `.env.example`, sans vrai mot de passe, est dans le dépôt. |
+| **Identifiants dans un `.env` non versionné** | `commun/config.py` et `docker-compose.yml` lisent le même fichier `.env`. Seul le modèle `.env.example`, sans vrai mot de passe, est dans le dépôt. |
 | **Kafka en plus du lot, pas à la place** | Le CSV reste produit toutes les 6 heures ; Kafka ajoute une voie en flux, découplée, pour la demande aux 15 minutes. |
 | **La date comme clé des messages** | L'offset n'est confirmé qu'après l'écriture dans MongoDB : un message relu remplace son document au lieu de le dupliquer. |
 | **Une base absente ne bloque rien** | Sans configuration, l'écriture est sautée ; en panne, elle est journalisée en `ERROR`. Le CSV reste le livrable de référence. |

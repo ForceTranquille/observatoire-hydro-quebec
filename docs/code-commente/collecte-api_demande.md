@@ -11,13 +11,13 @@ import logging
 
 import requests
 
-from src.config import URL_DEMANDE, TIMEOUT_SECONDES
+from src.commun.config import URL_DEMANDE, TIMEOUT_SECONDES
 from src.collecte.erreurs import journaliser_erreur
 ```
 
 - **1** · Le module de journalisation.
 - **3** · requests, la bibliothèque qui envoie les requêtes HTTP.
-- **5** · Importe l'adresse de la source et le délai maximal, définis dans config.py.
+- **5** · Importe l'adresse de la source et le délai maximal, définis dans commun/config.py.
 - **6** · Importe journaliser\_erreur, partagée par les trois modules de collecte : elle écrit l'erreur dans le journal et retourne l'ErreurCollecte à lever.
 
 ### Constantes et réglages · ligne 8
@@ -89,7 +89,7 @@ def telecharger_demande(url=URL_DEMANDE, timeout=TIMEOUT_SECONDES):
 
 ```python
 if __name__ == "__main__":
-    from src.journal import configurer_journal
+    from src.commun.journal import configurer_journal
 
     configurer_journal()
     donnees = telecharger_demande()

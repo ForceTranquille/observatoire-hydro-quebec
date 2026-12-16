@@ -1,6 +1,6 @@
-# `src/stockage.py`
+# `src/stockage/fichiers.py`
 
-[← Tous les fichiers](README.md) · 1. Entrée et collecte · 62 lignes · [ouvrir le fichier](https://github.com/ForceTranquille/observatoire-hydro-quebec/blob/main/src/stockage.py)
+[← Tous les fichiers](README.md) · 1. Entrée et collecte · 62 lignes · [ouvrir le fichier](https://github.com/ForceTranquille/observatoire-hydro-quebec/blob/main/src/stockage/fichiers.py)
 
 Le fichier est présenté dans l'ordre, une unité à la fois : imports, constantes, puis chaque fonction. Sous chaque bloc de code, l'explication de chaque ligne, repérée par son numéro dans le fichier.
 
@@ -126,8 +126,8 @@ def dernier_fichier(dossier, prefixe, extension="json"):
 ```python
 if __name__ == "__main__":
     from src.collecte.api_demande import telecharger_demande
-    from src.config import DOSSIER_RAW
-    from src.journal import configurer_journal
+    from src.commun.config import DOSSIER_RAW
+    from src.commun.journal import configurer_journal
 
     configurer_journal()
     donnees = telecharger_demande()

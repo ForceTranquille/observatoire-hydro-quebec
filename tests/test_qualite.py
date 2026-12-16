@@ -3,7 +3,7 @@ import logging
 import pandas as pd
 import pytest
 
-from src.qualite import (
+from src.traitement.qualite import (
     controler_qualite,
     formater_duree,
     retirer_doublons,

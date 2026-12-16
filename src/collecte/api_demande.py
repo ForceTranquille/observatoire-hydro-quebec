@@ -2,8 +2,8 @@ import logging
 
 import requests
 
-from src.config import URL_DEMANDE, TIMEOUT_SECONDES
 from src.collecte.erreurs import journaliser_erreur
+from src.commun.config import URL_DEMANDE, TIMEOUT_SECONDES
 
 log = logging.getLogger(__name__)
 
@@ -39,7 +39,7 @@ def telecharger_demande(url=URL_DEMANDE, timeout=TIMEOUT_SECONDES):
 
 
 if __name__ == "__main__":
-    from src.journal import configurer_journal
+    from src.commun.journal import configurer_journal
 
     configurer_journal()
     donnees = telecharger_demande()

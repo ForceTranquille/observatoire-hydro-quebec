@@ -1,6 +1,6 @@
 import logging
 
-from src.config import DOSSIER_LOGS
+from src.commun.config import DOSSIER_LOGS
 
 
 FORMAT = "%(asctime)s | %(levelname)-7s | %(name)-24s | %(message)s"

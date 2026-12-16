@@ -2,7 +2,7 @@ import logging
 
 import pytest
 
-from src.journal import configurer_journal
+from src.commun.journal import configurer_journal
 
 
 @pytest.fixture

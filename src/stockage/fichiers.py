@@ -54,8 +54,8 @@ def dernier_fichier(dossier, prefixe, extension="json"):
 
 if __name__ == "__main__":
     from src.collecte.api_demande import telecharger_demande
-    from src.config import DOSSIER_RAW
-    from src.journal import configurer_journal
+    from src.commun.config import DOSSIER_RAW
+    from src.commun.journal import configurer_journal
 
     configurer_journal()
     donnees = telecharger_demande()

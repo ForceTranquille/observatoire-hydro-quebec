@@ -8,8 +8,8 @@ from bs4 import BeautifulSoup
 
 from src.collecte.erreurs import journaliser_erreur
 from src.collecte.robots import peut_collecter
-from src.config import TIMEOUT_SECONDES, URL_CENTRALES, USER_AGENT
-from src.modele import Centrale
+from src.commun.config import TIMEOUT_SECONDES, URL_CENTRALES, USER_AGENT
+from src.commun.modele import Centrale
 
 
 log = logging.getLogger(__name__)
@@ -118,9 +118,9 @@ def extraire_centrales(html):
 
 
 if __name__ == "__main__":
-    from src.affichage import formater_mw
-    from src.journal import configurer_journal
-    from src.modele import capacite_totale
+    from src.sortie.affichage import formater_mw
+    from src.commun.journal import configurer_journal
+    from src.commun.modele import capacite_totale
 
     configurer_journal()
     centrales = extraire_centrales(telecharger_page())

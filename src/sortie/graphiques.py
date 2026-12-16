@@ -12,7 +12,7 @@ import pandas as pd
 from matplotlib.animation import FuncAnimation, PillowWriter
 from matplotlib.ticker import FuncFormatter
 
-from src.config import DOSSIER_CAPTURES
+from src.commun.config import DOSSIER_CAPTURES
 
 
 log = logging.getLogger(__name__)
@@ -248,8 +248,8 @@ def generer_graphiques(df, dossier=DOSSIER_CAPTURES, animer=True):
 if __name__ == "__main__":
     import sys
 
-    from src.config import DOSSIER_PROCESSED
-    from src.journal import configurer_journal
+    from src.commun.config import DOSSIER_PROCESSED
+    from src.commun.journal import configurer_journal
 
     configurer_journal()
     fichiers = sorted(DOSSIER_PROCESSED.glob("observatoire_*.csv"))

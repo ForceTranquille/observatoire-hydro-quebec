@@ -26,7 +26,7 @@ import boto3
 import pandas as pd
 from botocore.exceptions import BotoCoreError, ClientError
 
-from src.config import (
+from src.commun.config import (
     AWS_REGION,
     DOSSIER_PROCESSED,
     GLUE_BASE,
@@ -35,7 +35,7 @@ from src.config import (
     S3_ENTREE,
     S3_SORTIE,
 )
-from src.stockage import dernier_fichier
+from src.stockage.fichiers import dernier_fichier
 
 
 log = logging.getLogger(__name__)

@@ -2,7 +2,7 @@ import logging
 
 import pandas as pd
 
-from src.config import SEUIL_VARIATION_MW
+from src.commun.config import SEUIL_VARIATION_MW
 
 
 log = logging.getLogger(__name__)
@@ -73,10 +73,10 @@ def controler_qualite(df, seuil_mw=SEUIL_VARIATION_MW):
 
 
 if __name__ == "__main__":
-    from src.config import DOSSIER_RAW
-    from src.journal import configurer_journal
-    from src.stockage import lire_json
-    from src.transformation import extraire_mesures, vers_dataframe
+    from src.commun.config import DOSSIER_RAW
+    from src.commun.journal import configurer_journal
+    from src.stockage.fichiers import lire_json
+    from src.traitement.transformation import extraire_mesures, vers_dataframe
 
     configurer_journal()
 

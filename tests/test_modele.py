@@ -1,6 +1,6 @@
 import json
 
-from src.modele import Centrale, capacite_totale
+from src.commun.modele import Centrale, capacite_totale
 
 
 BEAUHARNOIS = Centrale(nom="Beauharnois", puissance_mw=1903.0, type="Fil de l'eau", region="Montérégie")

@@ -1,6 +1,6 @@
-# `src/config.py`
+# `src/commun/config.py`
 
-[← Tous les fichiers](README.md) · 1. Entrée et collecte · 69 lignes · [ouvrir le fichier](https://github.com/ForceTranquille/observatoire-hydro-quebec/blob/main/src/config.py)
+[← Tous les fichiers](README.md) · 1. Entrée et collecte · 69 lignes · [ouvrir le fichier](https://github.com/ForceTranquille/observatoire-hydro-quebec/blob/main/src/commun/config.py)
 
 Le fichier est présenté dans l'ordre, une unité à la fois : imports, constantes, puis chaque fonction. Sous chaque bloc de code, l'explication de chaque ligne, repérée par son numéro dans le fichier.
 
@@ -91,7 +91,7 @@ SEUIL_VARIATION_MW = 2000
 - **9** · Commentaire qui explique la constante suivante.
 - **10** · Si un site ne répond pas en 30 secondes, la requête abandonne au lieu d'attendre pour toujours.
 - **12** · Commentaire : les chemins sont calculés, jamais écrits en dur.
-- **13** · \_\_file\_\_ est le chemin de config.py ; resolve() le rend absolu ; parent remonte à src/, et parent encore à la racine du projet. Le projet fonctionne donc où qu'il soit copié.
+- **13** · \_\_file\_\_ est le chemin de commun/config.py ; resolve() le rend absolu ; parent remonte à src/, et parent encore à la racine du projet. Le projet fonctionne donc où qu'il soit copié.
 - **14** · Le dossier de la zone brute : les JSON tels que reçus. L'opérateur / de Path assemble les morceaux du chemin.
 - **15** · Le dossier des CSV consolidés.
 - **16** · Le dossier du journal pipeline.log.

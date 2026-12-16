@@ -3,8 +3,8 @@ from pathlib import Path
 import pandas as pd
 import pytest
 
-from src.stockage import lire_json
-from src.transformation import ajouter_colonnes_calendrier, extraire_mesures, vers_dataframe
+from src.stockage.fichiers import lire_json
+from src.traitement.transformation import ajouter_colonnes_calendrier, extraire_mesures, vers_dataframe
 
 
 FICHIER_REEL = Path(__file__).parent / "donnees" / "demande_reelle.json"

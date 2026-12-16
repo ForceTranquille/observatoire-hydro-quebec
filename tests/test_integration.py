@@ -1,7 +1,7 @@
 import pytest
 
 from src.collecte.api_demande import telecharger_demande
-from src.transformation import extraire_mesures, vers_dataframe
+from src.traitement.transformation import extraire_mesures, vers_dataframe
 
 
 pytestmark = pytest.mark.integration

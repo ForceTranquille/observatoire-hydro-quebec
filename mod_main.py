@@ -9,9 +9,10 @@
 import argparse
 import sys
 
-from src import demarrage, etl_aws
+from src import demarrage
+from src.cloud import etl_aws
+from src.commun.journal import configurer_journal
 from src.flux import consommateur
-from src.journal import configurer_journal
 from src.pipeline import main as executer_pipeline
 
 

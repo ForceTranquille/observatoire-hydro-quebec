@@ -16,15 +16,16 @@ import boto3
 import pandas as pd
 from botocore.exceptions import BotoCoreError, ClientError
 
-from src import etl_aws, pipeline
-from src.config import AWS_REGION, DOSSIER_RAW, KAFKA_SERVEURS
+from src import pipeline
+from src.cloud import etl_aws
+from src.commun.config import AWS_REGION, DOSSIER_RAW, KAFKA_SERVEURS
+from src.commun.modele import Centrale
 from src.flux import consommateur
 from src.flux.producteur import diffuser_demande
-from src.graphiques import generer_graphiques
-from src.modele import Centrale
-from src.persistance import enregistrer_dans_les_bases
-from src.stockage import dernier_fichier, lire_json
-from src.transformation import extraire_mesures, vers_dataframe
+from src.sortie.graphiques import generer_graphiques
+from src.stockage.bases import enregistrer_dans_les_bases
+from src.stockage.fichiers import dernier_fichier, lire_json
+from src.traitement.transformation import extraire_mesures, vers_dataframe
 
 
 log = logging.getLogger(__name__)

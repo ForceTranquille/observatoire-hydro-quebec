@@ -7,10 +7,10 @@ import pandas as pd
 import psycopg
 import pytest
 
-from src import persistance
-from src.config import POSTGRES
-from src.modele import Centrale
-from src.persistance import (
+from src.commun.config import POSTGRES
+from src.commun.modele import Centrale
+from src.stockage import bases
+from src.stockage.bases import (
     connecter_mongodb,
     enregistrer_nosql,
     enregistrer_sql,
@@ -152,7 +152,7 @@ def test_sans_adresse_mongodb_l_ecriture_est_sautee(caplog):
 
 def test_enregistrer_dans_les_bases_saute_postgresql_sans_mot_de_passe(base_mongo, caplog, monkeypatch):
     caplog.set_level(logging.INFO)
-    monkeypatch.setattr(persistance, "enregistrer_sql", lambda *args: pytest.fail("PostgreSQL appelé"))
+    monkeypatch.setattr(bases, "enregistrer_sql", lambda *args: pytest.fail("PostgreSQL appelé"))
 
     etat = enregistrer_dans_les_bases(tableau(), CENTRALES, {**POSTGRES, "password": None}, base_mongo)
 
@@ -165,7 +165,7 @@ def test_enregistrer_dans_les_bases_continue_si_postgresql_echoue(base_mongo, ca
     def panne(*args):
         raise psycopg.OperationalError("serveur injoignable")
 
-    monkeypatch.setattr(persistance, "enregistrer_sql", panne)
+    monkeypatch.setattr(bases, "enregistrer_sql", panne)
 
     etat = enregistrer_dans_les_bases(tableau(), CENTRALES, {**POSTGRES, "password": "x"}, base_mongo)
 
@@ -178,10 +178,10 @@ def test_enregistrer_dans_les_bases_continue_si_mongodb_echoue(caplog, monkeypat
     ecritures_sql = []
 
     def panne(*args):
-        raise persistance.PyMongoError("serveur injoignable")
+        raise bases.PyMongoError("serveur injoignable")
 
-    monkeypatch.setattr(persistance, "enregistrer_sql", lambda *args: ecritures_sql.append(args))
-    monkeypatch.setattr(persistance, "enregistrer_nosql", panne)
+    monkeypatch.setattr(bases, "enregistrer_sql", lambda *args: ecritures_sql.append(args))
+    monkeypatch.setattr(bases, "enregistrer_nosql", panne)
 
     etat = enregistrer_dans_les_bases(tableau(), CENTRALES, {**POSTGRES, "password": "x"}, mongomock.MongoClient()["test"])
 

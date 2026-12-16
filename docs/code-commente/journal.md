@@ -1,6 +1,6 @@
-# `src/journal.py`
+# `src/commun/journal.py`
 
-[← Tous les fichiers](README.md) · 1. Entrée et collecte · 40 lignes · [ouvrir le fichier](https://github.com/ForceTranquille/observatoire-hydro-quebec/blob/main/src/journal.py)
+[← Tous les fichiers](README.md) · 1. Entrée et collecte · 40 lignes · [ouvrir le fichier](https://github.com/ForceTranquille/observatoire-hydro-quebec/blob/main/src/commun/journal.py)
 
 Le fichier est présenté dans l'ordre, une unité à la fois : imports, constantes, puis chaque fonction. Sous chaque bloc de code, l'explication de chaque ligne, repérée par son numéro dans le fichier.
 
@@ -9,7 +9,7 @@ Le fichier est présenté dans l'ordre, une unité à la fois : imports, constan
 ```python
 import logging
 
-from src.config import DOSSIER_LOGS
+from src.commun.config import DOSSIER_LOGS
 ```
 
 - **1** · logging est le module standard de Python pour écrire des messages de suivi (INFO, WARNING, ERROR…).

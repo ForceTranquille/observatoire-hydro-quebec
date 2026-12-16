@@ -17,15 +17,15 @@ Tout ce que l'énoncé du TP demande, au même endroit : la conformité de chaqu
 | 4.a.ii Besoins en données | [Besoins en données](#1-besoins-en-données) | — |
 | 4.a.iii Collecte avec des modules appropriés | `requests`, `beautifulsoup4`, `urllib.robotparser`, `pandas` | `requirements.txt` |
 | 4.a.iv Accès aux données par une API | Hydro-Québec et Open-Meteo, deux API REST en JSON | `tests/test_integration.py` (sources en direct) |
-| 4.a.v Représentation en DataFrame | `src/transformation.py`, `src/fusion.py` : un DataFrame horaire consolidé | `tests/test_fusion.py` ; exemple dans `docs/exemple/` |
+| 4.a.v Représentation en DataFrame | `src/traitement/transformation.py`, `src/traitement/fusion.py` : un DataFrame horaire consolidé | `tests/test_fusion.py` ; exemple dans `docs/exemple/` |
 | 4.b Code Python dans des modules dédiés | Un module par responsabilité : `collecte/`, `transformation`, `qualite`, `fusion`, `stockage`, `persistance`, `modele` | [Conception](conception.md) |
 | Éthique de la collecte | [Éthique et conformité](#3-éthique-de-la-collecte) | `tests/test_robots.py`, tests de la pause aléatoire |
-| Sérialisation et modèle objet (SERDER) | `src/modele.py` : `Centrale.vers_dict()` et `Centrale.depuis_dict()` | `tests/test_modele.py` |
-| Persistance SQL et NoSQL, avec Python | `src/persistance.py` : PostgreSQL avec psycopg, MongoDB avec pymongo | `tests/test_persistance.py` |
+| Sérialisation et modèle objet (SERDER) | `src/commun/modele.py` : `Centrale.vers_dict()` et `Centrale.depuis_dict()` | `tests/test_modele.py` |
+| Persistance SQL et NoSQL, avec Python | `src/stockage/bases.py` : PostgreSQL avec psycopg, MongoDB avec pymongo | `tests/test_bases.py` |
 | Collecte en flux avec Kafka | `src/flux/producteur.py`, `src/flux/consommateur.py` | `tests/test_flux.py` |
 | Docker | `Dockerfile`, `docker-compose.yml` : bases, Kafka, pipeline et Airflow | Image du pipeline construite en CI (`docker build`) |
 | Chaîne CI en six étapes | `.github/workflows/ci.yml` | GitHub Actions, à chaque push |
-| ETL sur AWS (S3, Glue, Athena) | `src/etl_aws.py` | `tests/test_etl_aws.py`, avec `moto` |
+| ETL sur AWS (S3, Glue, Athena) | `src/cloud/etl_aws.py` | `tests/test_etl_aws.py`, avec `moto` |
 | Orchestration avec Airflow | `src/orchestration/dag_observatoire.py` : neuf tâches, toutes les 6 heures | `tests/test_orchestration.py` |
 | Travail Airflow : comparaison d'outils, puis T1 → T2 → T3 | [Orchestration](#5-travail-airflow) ; `src/orchestration/dag_travail_airflow.py` | Validation dans l'interface web d'Airflow |
 
@@ -319,8 +319,8 @@ Les notions vues en classe dans le cours 420-C71-BB, séance par séance, et l'e
 | Paradigme procédural : des fonctions qui reçoivent des données | Chaque module est un ensemble de fonctions courtes, une responsabilité chacune | ✅ |
 | Docstrings et refactorisation | Chaque fonction a sa docstring ; le code a été remanié plusieurs fois, les tests servant de filet | ✅ |
 | `__name__` vaut `'__main__'` quand le module est lancé directement | `mod_main.py` et plusieurs modules ont un bloc `if __name__ == "__main__":` pour être testés à la main | ✅ |
-| Consolidation : plusieurs types de sources (fichiers, JSON, BDR, NoSQL, API REST, scraping, streaming) vers un DataFrame | `fusion.py` consolide deux API et un scraping en un seul DataFrame horaire | ✅ |
-| Bases de données relationnelles (BDR) et NoSQL | `persistance.py` enregistre le tableau dans PostgreSQL (tables, clés primaires, contraintes) et dans MongoDB (documents JSON), deux serveurs lancés avec `docker-compose.yml` | ✅ |
+| Consolidation : plusieurs types de sources (fichiers, JSON, BDR, NoSQL, API REST, scraping, streaming) vers un DataFrame | `traitement/fusion.py` consolide deux API et un scraping en un seul DataFrame horaire | ✅ |
+| Bases de données relationnelles (BDR) et NoSQL | `stockage/bases.py` enregistre le tableau dans PostgreSQL (tables, clés primaires, contraintes) et dans MongoDB (documents JSON), deux serveurs lancés avec `docker-compose.yml` | ✅ |
 | Proposition de projet sur une page | Résumée dans la section [La question](https://github.com/ForceTranquille/observatoire-hydro-quebec#la-question) | ✅ |
 
 ### 22 octobre : séquences et collections
@@ -346,12 +346,12 @@ Les notions vues en classe dans le cours 420-C71-BB, séance par séance, et l'e
 |---|---|---|
 | La collecte, fondement du processus ML (C71 → C75 → C74) | Le livrable du projet est l'entrée de l'EDA et du prétraitement | ✅ |
 | Caractériser les sources, puis les données de chaque source | Tableau des [trois sources](guide-technique.md#3-extraction) : méthode, format, fréquence, licence | ✅ |
-| Structure de travail : A consolidation, B orchestration, C chaîne CI | A : `fusion.py`. B : `pipeline.py` et le Planificateur de tâches, puis le DAG Airflow de `orchestration/`. C : GitHub Actions | ✅ |
+| Structure de travail : A consolidation, B orchestration, C chaîne CI | A : `traitement/fusion.py`. B : `pipeline.py` et le Planificateur de tâches, puis le DAG Airflow de `orchestration/`. C : GitHub Actions | ✅ |
 | Biais des données | Une seule ville pour la température : biais documenté dans les [limites](guide-technique.md#19-limites-connues) | ✅ |
 | Fournisseur et courtier de données : pipeline, base NoSQL, puis service API pour les clients | La base MongoDB joue le rôle du stockage du courtier ; un service API pourrait la servir. Aucune donnée personnelle : rien à anonymiser avant une jointure. Voir [Éthique et sécurité](#3-éthique-de-la-collecte) | ✅ |
-| Pipeline ETL : extraction, transformation, chargement | Le découpage même du code : `collecte/`, `transformation.py` · `qualite.py` · `fusion.py`, `stockage.py` | ✅ |
+| Pipeline ETL : extraction, transformation, chargement | Le découpage même du code : `collecte/`, `traitement/transformation.py` · `traitement/qualite.py` · `traitement/fusion.py`, `stockage/fichiers.py` | ✅ |
 | Sérialiser et désérialiser (SERDER) | Les objets `Centrale` sont sérialisés en JSON dans la zone brute (`vers_dict()`), puis désérialisés (`depuis_dict()`) | ✅ |
-| Organisation du projet : `mod_main.py`, le modèle (classes), les entrées-sorties (fichiers), les utilitaires | `mod_main.py` ; `modele.py` ; `stockage.py` pour lire et écrire les fichiers ; `affichage.py` pour les utilitaires. Le nom `io` n'est pas utilisé, car il masquerait le module `io` de Python | ✅ |
+| Organisation du projet : `mod_main.py`, le modèle (classes), les entrées-sorties (fichiers), les utilitaires | `mod_main.py` ; `commun/modele.py` ; `stockage/fichiers.py` pour lire et écrire les fichiers ; `sortie/affichage.py` pour les utilitaires. Le nom `io` n'est pas utilisé, car il masquerait le module `io` de Python | ✅ |
 
 ### 5 novembre : collecte par API JSON
 
@@ -384,7 +384,7 @@ Les notions vues en classe dans le cours 420-C71-BB, séance par séance, et l'e
 | Collecte en flux (*streaming*) : vitesse, volume, variété | La demande d'Hydro-Québec arrive toutes les 15 minutes : chaque mesure est publiée dans Kafka en plus du traitement par lots | ✅ |
 | Kafka : producteur, courtier, sujet (*topic*), consommateur, découplage, Zookeeper | `flux/producteur.py` publie dans le sujet `hydro-quebec.demande` ; `flux/consommateur.py` lit avec un groupe et range dans MongoDB | ✅ |
 | Kafka et Zookeeper dans Docker, avec `docker-compose.yml` | Deux services de `docker-compose.yml`, à côté de PostgreSQL et MongoDB | ✅ |
-| ETL sur AWS : S3 en entrée, robot d'exploration (*crawler*) Glue, requêtes Athena, S3 en sortie, rôle IAM | `etl_aws.py` : buckets `observatoire-hydro-quebec-input` et `-output`, crawler avec le rôle `LabRole`, requête Athena, résultat publié dans S3 | ✅ |
+| ETL sur AWS : S3 en entrée, robot d'exploration (*crawler*) Glue, requêtes Athena, S3 en sortie, rôle IAM | `cloud/etl_aws.py` : buckets `observatoire-hydro-quebec-input` et `-output`, crawler avec le rôle `LabRole`, requête Athena, résultat publié dans S3 | ✅ |
 
 ### 7 décembre : outils collaboratifs
 

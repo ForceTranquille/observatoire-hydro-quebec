@@ -4,8 +4,8 @@ import pytest
 from botocore.exceptions import ClientError, NoCredentialsError
 from moto import mock_aws
 
-from src import etl_aws
-from src.etl_aws import (
+from src.cloud import etl_aws
+from src.cloud.etl_aws import (
     CLE_DONNEES,
     CLE_RESULTAT,
     ErreurAWS,

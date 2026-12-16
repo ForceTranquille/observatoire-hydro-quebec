@@ -2,8 +2,8 @@ import pandas as pd
 import pytest
 from PIL import Image
 
-from src import graphiques
-from src.graphiques import (
+from src.sortie import graphiques
+from src.sortie.graphiques import (
     generer_graphiques,
     heures_de_nuit,
     jours_complets,

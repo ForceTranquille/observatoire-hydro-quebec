@@ -4,8 +4,8 @@ import pytest
 import requests
 
 from src.collecte import api_meteo
-from src.collecte.erreurs import ErreurCollecte
 from src.collecte.api_meteo import telecharger_meteo
+from src.collecte.erreurs import ErreurCollecte
 
 
 JSON_EXEMPLE = {

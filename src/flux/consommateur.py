@@ -13,8 +13,8 @@ from kafka import KafkaConsumer
 from kafka.errors import KafkaError
 from pymongo.errors import PyMongoError
 
-from src.config import GROUPE_CONSOMMATEUR, KAFKA_SERVEURS, SUJET_DEMANDE
-from src.persistance import connecter_mongodb
+from src.commun.config import GROUPE_CONSOMMATEUR, KAFKA_SERVEURS, SUJET_DEMANDE
+from src.stockage.bases import connecter_mongodb
 
 
 log = logging.getLogger(__name__)
