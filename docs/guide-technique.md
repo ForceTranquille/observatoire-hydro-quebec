@@ -632,8 +632,23 @@ Les tests utilisent `moto`, une imitation d'AWS en mémoire, pour S3 et le catal
 
 ## 16. Exploitation
 
+### Tout démarrer en une commande
+
+À chaque nouvelle session du Learner Lab, le jeton AWS expire, les buckets du lab changent de suffixe (`data-science-bucket--<suffixe>`, `glue-1950-bucket--<suffixe>`) et l'éditeur Athena garde l'ancien emplacement de résultats. `python mod_main.py demarrer` (module `demarrage.py`) remet tout en place, dans l'ordre :
+
+1. demande le bloc *AWS Details → AWS CLI* du lab et l'écrit dans `~/.aws/credentials` (l'ancien fichier est gardé en `credentials.bak`) ; Entrée sur une ligne vide sans rien coller garde les identifiants actuels ;
+2. retrouve les deux buckets de la session et met `S3_ENTREE` et `S3_SORTIE` à jour dans `.env` ;
+3. dirige les résultats du groupe Athena `primary` vers `s3://<bucket de sortie>/output/athena/`, pour que la console fonctionne aussi ;
+4. démarre tous les conteneurs (`docker compose --profile airflow up -d --wait`) et recrée Airflow si `.env` a changé, puisqu'il ne lit ce fichier qu'au démarrage ;
+5. active le DAG, le déclenche et ouvre l'interface d'Airflow.
+
+Prérequis : session du lab démarrée (voyant vert) et Docker Desktop lancé. Les identifiants ne sont jamais affichés ni écrits dans le journal.
+
+### Commandes
+
 | Tâche | Commande |
 |---|---|
+| Tout démarrer : identifiants du lab, buckets, Athena, Docker, Airflow et le DAG | `python mod_main.py demarrer` |
 | Lancer le pipeline | `python mod_main.py` |
 | Démarrer les bases de données et Kafka | `docker compose up -d` |
 | Lire le flux Kafka et le ranger dans MongoDB | `python mod_main.py consommer` |

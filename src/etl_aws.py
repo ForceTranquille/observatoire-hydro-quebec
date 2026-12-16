@@ -90,7 +90,8 @@ def piste_pour_erreur_aws(erreur):
     message = erreur.response["Error"].get("Message", "") if isinstance(erreur, ClientError) else ""
     if "iam:PassRole" in message:
         return "le crawler doit utiliser le rôle IAM prévu par le lab : mettre son nom dans GLUE_ROLE, dans .env"
-    if code in ("ExpiredToken", "InvalidClientTokenId"):
+    # Un jeton expiré sur head_bucket arrive comme un simple 400 : une requête HEAD n'a pas de corps
+    if code in ("ExpiredToken", "InvalidClientTokenId", "400"):
         return "la session Learner Lab est expirée : relancer Start Lab et recopier le bloc AWS CLI dans ~/.aws/credentials"
     if code in ("AccessDenied", "AccessDeniedException"):
         return "le rôle du Learner Lab n'autorise pas cette action : créer les buckets dans la console S3, ou demander au professeur"

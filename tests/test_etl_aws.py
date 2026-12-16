@@ -142,6 +142,7 @@ def erreur_aws(code, message="test"):
 
 @pytest.mark.parametrize("code, piste", [
     ("ExpiredToken", "session Learner Lab est expirée"),
+    ("400", "session Learner Lab est expirée"),  # jeton expiré vu par head_bucket
     ("AccessDenied", "créer les buckets dans la console S3"),
     ("BucketAlreadyExists", "changer S3_ENTREE"),
 ])

@@ -66,6 +66,8 @@ python mod_main.py                                # le pipeline complet
 docker compose --profile airflow up -d --build    # Airflow sur http://localhost:8080
 ```
 
+Pour une démo avec AWS et Airflow, une fois le Learner Lab démarré et Docker Desktop lancé, `python mod_main.py demarrer` fait tout le reste : identifiants du lab, buckets de la session, Athena, conteneurs et déclenchement du DAG ([détails](docs/guide-technique.md#tout-démarrer-en-une-commande)).
+
 Sans Docker, le pipeline tourne quand même : il écrit le CSV et note dans le journal que les bases sont sautées. Les autres commandes (`consommer`, `aws`, tests) sont dans le [guide technique](docs/guide-technique.md#16-exploitation).
 
 ## Documentation
