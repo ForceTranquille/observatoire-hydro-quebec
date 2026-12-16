@@ -2,7 +2,7 @@
 import logging
 from collections import Counter
 from collections.abc import Iterable
-
+from rich.text import Text
 import pandas as pd
 from rich import box
 from rich.console import Console
@@ -42,12 +42,15 @@ def longueur_barre(valeur: float, minimum: float, maximum: float) -> str:
 
 
 def afficher_entete() -> None:
-    """Affiche le bandeau du programme, avec sa version."""
-    console.print(Panel.fit(
+    """Affiche le bandeau du programme, avec sa version et la pile technique."""
+    bandeau = Text.from_markup(
         f"[bold]OBSERVATOIRE HYDRO-QUÉBEC[/]  v{__version__}\n"
-        "Demande d'électricité, météo et centrales : API, scraping, Kafka, SQL et NoSQL (420-C71-BB)",
-        box=box.ROUNDED, padding=(0, 2),
-    ))
+        "Demande d'électricité, météo et centrales hydroélectriques\n"
+        "API · scraping · Kafka · PostgreSQL · MongoDB · Airflow · Docker · AWS\n"
+                "[dim]pandas · BeautifulSoup · Matplotlib[/]",
+        justify="center",
+    )
+    console.print(Panel.fit(bandeau, box=box.ROUNDED, padding=(0, 2)))
 
 
 def afficher_section(numero: int, total: int, nom: str) -> None:
