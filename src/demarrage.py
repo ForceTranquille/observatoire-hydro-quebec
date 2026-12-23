@@ -117,7 +117,14 @@ def trouver_buckets(s3, entree_actuelle=S3_ENTREE, sortie_actuelle=S3_SORTIE):
     Les buckets déjà inscrits dans .env gardent la priorité s'ils existent encore ;
     sinon on prend ceux que le lab a créés pour la session.
     """
-    noms = [bucket["Name"] for bucket in s3.list_buckets().get("Buckets", [])]
+    try:
+        noms = [bucket["Name"] for bucket in s3.list_buckets().get("Buckets", [])]
+    except ClientError as erreur:
+        # Certains labs interdisent de lister les buckets (ListAllMyBuckets) : on vérifie alors ceux du .env
+        if erreur.response["Error"]["Code"] not in ("AccessDenied", "AccessDeniedException"):
+            raise
+        log.warning("S3 : le lab interdit de lister les buckets, vérification des noms inscrits dans .env")
+        return verifier_buckets_env(s3, entree_actuelle, sortie_actuelle)
 
     def choisir(actuel, motif, role):
         if actuel in noms:
@@ -223,6 +230,34 @@ def declencher_dag(executer=subprocess.run, **options):
     airflow(["dags", "unpause", DAG], executer, **options)
     airflow(["dags", "trigger", DAG], executer, **options)
     log.info("Airflow : DAG %s déclenché", DAG)
+
+
+def verifier_buckets_env(s3, entree, sortie):
+    """Vérifie que les buckets inscrits dans .env existent encore ; sinon, dit quoi corriger."""
+    for nom in (entree, sortie):
+        try:
+            s3.head_bucket(Bucket=nom)
+        except ClientError as erreur:
+            code = str(erreur.response.get("Error", {}).get("Code", ""))
+            if code in ("404", "NoSuchBucket", "NotFound"):
+                raise ErreurDemarrage(
+                    f"le bucket {nom} n'existe plus (session du lab terminée ?). Copie les noms affichés dans la "
+                    "console S3 (data-science-bucket--… et glue-…-bucket--…) dans S3_ENTREE et S3_SORTIE "
+                    "du fichier .env, puis relance"
+                ) from erreur
+            if code in ("ExpiredToken", "ExpiredTokenException", "InvalidToken", "InvalidAccessKeyId",
+                        "SignatureDoesNotMatch", "400"):
+                raise ErreurDemarrage(
+                    "les identifiants AWS ont expiré. Dans le Learner Lab : Start Lab, AWS Details > AWS CLI > Show, "
+                    "puis relance demarrer et colle le nouveau bloc [default]"
+                ) from erreur
+            if code in ("403", "AccessDenied", "Forbidden"):
+                # Le lab peut aussi refuser HeadBucket : on garde le nom du .env sans pouvoir le vérifier
+                log.warning("S3 : impossible de vérifier %s (accès refusé), nom du .env gardé", nom)
+                continue
+            raise ErreurDemarrage(f"vérification du bucket {nom} impossible ({code})") from erreur
+    log.info("S3 : buckets du .env conservés (%s, %s)", entree, sortie)
+    return entree, sortie
 
 
 # --- Enchaînement ---

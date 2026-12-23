@@ -138,6 +138,55 @@ def test_sans_bucket_du_lab_le_demarrage_s_arrete(s3):
         trouver_buckets(s3, "absent", "absent")
 
 
+class S3SansListe:
+    """S3 d'un lab qui interdit ListAllMyBuckets mais laisse vérifier un bucket précis."""
+
+    def __init__(self, existants, erreur_head=None):
+        self.existants = existants
+        self.erreur_head = erreur_head
+
+    def list_buckets(self):
+        raise ClientError({"Error": {"Code": "AccessDenied", "Message": "explicit deny"}}, "ListBuckets")
+
+    def head_bucket(self, Bucket):
+        if self.erreur_head:
+            raise ClientError({"Error": {"Code": self.erreur_head, "Message": "refus"}}, "HeadBucket")
+        if Bucket not in self.existants:
+            raise ClientError({"Error": {"Code": "404", "Message": "Not Found"}}, "HeadBucket")
+
+
+def test_si_le_lab_interdit_de_lister_les_buckets_ceux_du_env_sont_gardes():
+    s3 = S3SansListe({"data-science-bucket--e2529c00", "glue-1950-bucket--e2529c00"})
+
+    assert trouver_buckets(s3, "data-science-bucket--e2529c00", "glue-1950-bucket--e2529c00") == (
+        "data-science-bucket--e2529c00",
+        "glue-1950-bucket--e2529c00",
+    )
+
+
+def test_si_le_lab_interdit_de_lister_un_bucket_perime_arrete_le_demarrage_avec_la_marche_a_suivre():
+    s3 = S3SansListe({"glue-1950-bucket--e2529c00"})
+
+    with pytest.raises(ErreurDemarrage, match="S3_ENTREE et S3_SORTIE"):
+        trouver_buckets(s3, "data-science-bucket--99867b40", "glue-1950-bucket--e2529c00")
+
+
+def test_si_le_lab_refuse_aussi_head_bucket_les_noms_du_env_sont_gardes():
+    s3 = S3SansListe(set(), erreur_head="403")
+
+    assert trouver_buckets(s3, "data-science-bucket--e2529c00", "glue-1950-bucket--e2529c00") == (
+        "data-science-bucket--e2529c00",
+        "glue-1950-bucket--e2529c00",
+    )
+
+
+def test_des_identifiants_expires_demandent_un_nouveau_bloc_default():
+    s3 = S3SansListe(set(), erreur_head="ExpiredToken")
+
+    with pytest.raises(ErreurDemarrage, match="expiré"):
+        trouver_buckets(s3, "data-science-bucket--e2529c00", "glue-1950-bucket--e2529c00")
+
+
 # --- .env ---
 
 def test_le_env_ne_change_que_les_variables_donnees(tmp_path):
